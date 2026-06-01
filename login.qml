@@ -8,9 +8,13 @@ Window {
     height: 480
     visible: true
     flags: Qt.FramelessWindowHint | Qt.Window
+    color: "transparent"
     Rectangle {
         id: rootBack
         anchors.fill: parent
+        radius: {
+            return themeConfig.value("windowRadius", themeConfig.windowRadius);
+        }
         color: {
             return themeConfig.value("darkColor", themeConfig.darkColor);
         }
@@ -24,6 +28,12 @@ Window {
             right: rootBack.right
         }
         height: 36
+        topLeftRadius: {
+            return themeConfig.value("windowRadius", themeConfig.windowRadius);
+        }
+        topRightRadius: {
+            return themeConfig.value("windowRadius", themeConfig.windowRadius);
+        }
         color: {
             return themeConfig.value("darkColor", themeConfig.darkColor);
         }
@@ -41,7 +51,12 @@ Window {
             }
             width: 48
             height: 36
-            radius: 3
+            radius: {
+                return themeConfig.value("elementRedius", themeConfig.elementRedius);
+            }
+            topRightRadius: {
+                return themeConfig.value("windowRadius", themeConfig.windowRadius);
+            }
             color: {
                 return themeConfig.value("darkColor", themeConfig.darkColor);
             }
@@ -79,19 +94,27 @@ Window {
     Rectangle {
         id: loginArea
         x: 0
-        y: topMenu.height
+        y: rootBack.height / 3
         width: parent.width
-        height: parent.height - topMenu.height
+        height: parent.height - y
+        bottomLeftRadius: {
+            return themeConfig.value("windowRadius", themeConfig.windowRadius);
+        }
+        bottomRightRadius: {
+            return themeConfig.value("windowRadius", themeConfig.windowRadius);
+        }
         color: {
             return themeConfig.value("darkColor", themeConfig.darkColor);
         }
         Rectangle {
             id: srcBorder
             x: 32
-            y: 96
+            y: 72
             width: parent.width - 32 * 2
             height: 32
-            radius: 3
+            radius: {
+                return themeConfig.value("elementRedius", themeConfig.elementRedius);
+            }
             color: {
                 return srcInput.activeFocus ? themeConfig.value("brightColor", themeConfig.brightColor) : themeConfig.value("darkColor", themeConfig.darkColor);
             }
@@ -101,7 +124,9 @@ Window {
                     fill: parent
                     margins: 1
                 }
-                radius: 3
+                radius: {
+                    return themeConfig.value("elementRedius", themeConfig.elementRedius);
+                }
                 color: {
                     return themeConfig.value("mediumColor", themeConfig.mediumColor);
                 }
@@ -147,7 +172,9 @@ Window {
                     bottom: parent.bottom
                 }
                 width: 96
-                radius: 3
+                radius: {
+                    return themeConfig.value("elementRedius", themeConfig.elementRedius);
+                }
                 color: {
                     return themeConfig.value("mediumColor", themeConfig.mediumColor);
                 }
@@ -198,7 +225,9 @@ Window {
             y: srcTestArea.y + srcTestArea.height + 16
             width: parent.width - 32 * 2
             height: 32
-            radius: 3
+            radius: {
+                return themeConfig.value("elementRedius", themeConfig.elementRedius);
+            }
             color: {
                 return loginUserInput.activeFocus ? themeConfig.value("brightColor", themeConfig.brightColor) : themeConfig.value("darkColor", themeConfig.darkColor);
             }
@@ -208,7 +237,9 @@ Window {
                     fill: parent
                     margins: 1
                 }
-                radius: 3
+                radius: {
+                    return themeConfig.value("elementRedius", themeConfig.elementRedius);
+                }
                 color: {
                     return themeConfig.value("mediumColor", themeConfig.mediumColor);
                 }
@@ -245,7 +276,9 @@ Window {
             y: loginUserBorder.y + loginUserBorder.height + 8
             width: parent.width - 32 * 2
             height: 32
-            radius: 3
+            radius: {
+                return themeConfig.value("elementRedius", themeConfig.elementRedius);
+            }
             color: {
                 return loginPasswordInput.activeFocus ? themeConfig.value("brightColor", themeConfig.brightColor) : themeConfig.value("darkColor", themeConfig.darkColor);
             }
@@ -255,7 +288,9 @@ Window {
                     fill: parent
                     margins: 1
                 }
-                radius: 3
+                radius: {
+                    return themeConfig.value("elementRedius", themeConfig.elementRedius);
+                }
                 color: {
                     return themeConfig.value("mediumColor", themeConfig.mediumColor);
                 }
@@ -293,7 +328,9 @@ Window {
             y: loginPasswordBorder.y + loginPasswordBorder.height + 16
             width: parent.width - 32 * 2
             height: 36
-            radius: 3
+            radius: {
+                return themeConfig.value("elementRedius", themeConfig.elementRedius);
+            }
             color: {
                 return themeConfig.value("mediumColor", themeConfig.mediumColor);
             }
@@ -327,7 +364,9 @@ Window {
     }
 
     Component.onCompleted: {
-        if (themeConfig.value("mediumColor", "NULL") !== "NULL") {
+        if (themeConfig.value("mediumColor", "NULL") === "NULL") {
+            themeConfig.setValue("windowRadius", "24");
+            themeConfig.setValue("elementRedius", "8");
             themeConfig.setValue("darkColor", "#222831");
             themeConfig.setValue("mediumColor", "#393e46");
             themeConfig.setValue("brightColor", "#00adb5");
@@ -340,6 +379,8 @@ Window {
     Settings {
         id: themeConfig
         category: "themeProfile"
+        property int windowRadius: 24
+        property int elementRedius: 8
         property string darkColor: "#222831"
         property string mediumColor: "#393e46"
         property string brightColor: "#00adb5"
