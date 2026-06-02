@@ -1,17 +1,42 @@
 import QtCore
 import QtQuick
 import QtQuick.Controls
+import Qt5Compat.GraphicalEffects
 
 Window {
     id: root
-    width: 360
-    height: 480
+    width: {
+        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 24;
+    }
+    height: {
+        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 32;
+    }
     visible: true
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
+
+    DropShadow {
+        anchors.fill: rootBack
+        radius: {
+            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 4 * 3;
+        }
+        samples: {
+            return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+        }
+        color: {
+            return themeConfig.value("shadowColor", themeConfig.shadowColor);
+        }
+        source: rootBack
+    }
+
     Rectangle {
         id: rootBack
-        anchors.fill: parent
+        anchors {
+            fill: parent
+            margins: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+            }
+        }
         radius: {
             return themeConfig.value("windowRadius", themeConfig.windowRadius);
         }
@@ -27,7 +52,9 @@ Window {
             left: rootBack.left
             right: rootBack.right
         }
-        height: 36
+        height: {
+            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2 * 5;
+        }
         topLeftRadius: {
             return themeConfig.value("windowRadius", themeConfig.windowRadius);
         }
@@ -46,11 +73,13 @@ Window {
         Rectangle {
             id: exit
             anchors {
-                top: topMenu.top
-                right: topMenu.right
+                top: parent.top
+                right: parent.right
+                bottom: parent.bottom
             }
-            width: 48
-            height: 36
+            width: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 3;
+            }
             radius: {
                 return themeConfig.value("elementRedius", themeConfig.elementRedius);
             }
@@ -68,7 +97,9 @@ Window {
                     return themeConfig.value("textColor", themeConfig.textColor);
                 }
                 font.bold: true
-                font.pixelSize: 20
+                font.pixelSize: {
+                    return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2 * 3;
+                }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
@@ -93,10 +124,10 @@ Window {
 
     Rectangle {
         id: loginArea
-        x: 0
+        x: rootBack.anchors.margins
         y: rootBack.height / 3
-        width: parent.width
-        height: parent.height - y
+        width: parent.width - rootBack.anchors.margins * 2
+        height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: {
             return themeConfig.value("windowRadius", themeConfig.windowRadius);
         }
@@ -108,10 +139,14 @@ Window {
         }
         Rectangle {
             id: srcBorder
-            x: 32
-            y: 72
-            width: parent.width - 32 * 2
-            height: 32
+            x: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            y: 0
+            width: parent.width - x * 2
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
             radius: {
                 return themeConfig.value("elementRedius", themeConfig.elementRedius);
             }
@@ -133,23 +168,37 @@ Window {
                 TextInput {
                     id: srcInput
                     anchors.fill: parent
-                    leftPadding: 8
-                    rightPadding: 8
+                    leftPadding: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                    }
+                    rightPadding: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                    }
                     clip: true
                     color: {
-                        return themeConfig.value("textColor", themeConfig.textColor);
+                        return themeConfig.value("lightColor", themeConfig.lightColor);
                     }
-                    font.pixelSize: 24
+                    font.pixelSize: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+                    }
+                    verticalAlignment: Text.AlignVCenter
                     Text {
                         id: srcInputPlaceholder
                         anchors.fill: parent
-                        leftPadding: 8
-                        rightPadding: 8
+                        leftPadding: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                        }
+                        rightPadding: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                        }
                         text: qsTr("于此键入服务地址")
                         color: {
-                            return themeConfig.value("darkColor", themeConfig.darkColor);
+                            return themeConfig.value("textColor", themeConfig.textColor);
                         }
-                        font.pixelSize: 24
+                        font.pixelSize: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+                        }
+                        verticalAlignment: Text.AlignVCenter
                         visible: srcInput.length === 0 && !srcInput.activeFocus
                     }
                 }
@@ -157,10 +206,16 @@ Window {
         }
         Rectangle {
             id: srcTestArea
-            x: 32
-            y: srcBorder.y + srcBorder.height + 4
-            width: parent.width - 32 * 2
-            height: 24
+            x: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            y: {
+                return srcBorder.y + srcBorder.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+            }
+            width: parent.width - x * 2
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2 * 3;
+            }
             color: {
                 return themeConfig.value("darkColor", themeConfig.darkColor);
             }
@@ -171,21 +226,26 @@ Window {
                     left: parent.left
                     bottom: parent.bottom
                 }
-                width: 96
+                width: {
+                    return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 5;
+                }
                 radius: {
                     return themeConfig.value("elementRedius", themeConfig.elementRedius);
                 }
                 color: {
-                    return themeConfig.value("mediumColor", themeConfig.mediumColor);
+                    return themeConfig.value("brightColor", themeConfig.brightColor);
                 }
+                opacity: .7
                 Text {
                     id: srcTestButtonLabel
                     anchors.fill: parent
                     text: qsTr("测试连接")
                     color: {
-                        return themeConfig.value("textColor", themeConfig.textColor);
+                        return themeConfig.value("lightColor", themeConfig.lightColor);
                     }
-                    font.pixelSize: 16
+                    font.pixelSize: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 4 * 3;
+                    }
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -194,14 +254,15 @@ Window {
                     anchors.fill: parent
                     hoverEnabled: true
                     onEntered: {
-                        srcTestButton.color = themeConfig.value("brightColor", themeConfig.brightColor);
-                        srcTestButtonLabel.color = themeConfig.value("lightColor", themeConfig.lightColor)
+                        srcTestButton.opacity = 1
                     }
                     onExited: {
-                        srcTestButton.color = themeConfig.value("mediumColor", themeConfig.mediumColor);
-                        srcTestButtonLabel.color = themeConfig.value("textColor", themeConfig.textColor);
+                        srcTestButton.opacity = .7
                     }
                     onClicked: {
+                        if (srcInput.length === 0) srcInput.focus = true;
+                        else {
+                        }
                     }
                 }
             }
@@ -214,17 +275,26 @@ Window {
                 }
                 text: qsTr("尚未测试")
                 color: {
-                    return themeConfig.value("textColor", themeConfig.textColor);
+                    return themeConfig.value("lightColor", themeConfig.lightColor);
                 }
-                font.pixelSize: 16
+                font.pixelSize: {
+                    return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 4 * 3;
+                }
+                verticalAlignment: Text.AlignVCenter
             }
         }
         Rectangle {
             id: loginUserBorder
-            x: 32
-            y: srcTestArea.y + srcTestArea.height + 16
-            width: parent.width - 32 * 2
-            height: 32
+            x: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            y: {
+                return srcTestArea.y + srcTestArea.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            width: parent.width - x * 2
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
             radius: {
                 return themeConfig.value("elementRedius", themeConfig.elementRedius);
             }
@@ -246,24 +316,36 @@ Window {
                 TextInput {
                     id: loginUserInput
                     anchors.fill: parent
-                    leftPadding: 8
-                    rightPadding: 8
+                    leftPadding: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                    }
+                    rightPadding: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                    }
                     clip: true
                     color: {
-                        return themeConfig.value("textColor", themeConfig.textColor);
+                        return themeConfig.value("lightColor", themeConfig.lightColor);
                     }
-                    font.pixelSize: 20
+                    font.pixelSize: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+                    }
                     verticalAlignment: Text.AlignVCenter
                     Text {
                         id: loginUserInputPlaceholder
                         anchors.fill: parent
-                        leftPadding: 8
-                        rightPadding: 8
+                        leftPadding: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                        }
+                        rightPadding: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                        }
                         text: qsTr("于此键入账户")
                         color: {
-                            return themeConfig.value("darkColor", themeConfig.darkColor);
+                            return themeConfig.value("textColor", themeConfig.textColor);
                         }
-                        font.pixelSize: 20
+                        font.pixelSize: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+                        }
                         verticalAlignment: Text.AlignVCenter
                         visible: loginUserInput.length === 0 && !loginUserInput.activeFocus
                     }
@@ -272,10 +354,16 @@ Window {
         }
         Rectangle {
             id: loginPasswordBorder
-            x: 32
-            y: loginUserBorder.y + loginUserBorder.height + 8
-            width: parent.width - 32 * 2
-            height: 32
+            x: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            y: {
+                return loginUserBorder.y + loginUserBorder.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+            }
+            width: parent.width - x * 2
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
             radius: {
                 return themeConfig.value("elementRedius", themeConfig.elementRedius);
             }
@@ -297,25 +385,37 @@ Window {
                 TextInput {
                     id: loginPasswordInput
                     anchors.fill: parent
-                    leftPadding: 8
-                    rightPadding: 8
+                    leftPadding: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                    }
+                    rightPadding: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                    }
                     clip: true
                     echoMode: TextInput.Password
                     color: {
-                        return themeConfig.value("textColor", themeConfig.textColor);
+                        return themeConfig.value("lightColor", themeConfig.lightColor);
                     }
-                    font.pixelSize: 20
+                    font.pixelSize: {
+                        return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+                    }
                     verticalAlignment: Text.AlignVCenter
                     Text {
                         id: loginPasswordInputPlaceholder
                         anchors.fill: parent
-                        leftPadding: 8
-                        rightPadding: 8
+                        leftPadding: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                        }
+                        rightPadding: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2;
+                        }
                         text: qsTr("于此键入密码")
                         color: {
-                            return themeConfig.value("darkColor", themeConfig.darkColor);
+                            return themeConfig.value("textColor", themeConfig.textColor);
                         }
-                        font.pixelSize: 20
+                        font.pixelSize: {
+                            return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+                        }
                         verticalAlignment: Text.AlignVCenter
                         visible: loginPasswordInput.length === 0 && !loginPasswordInput.activeFocus
                     }
@@ -324,38 +424,121 @@ Window {
         }
         Rectangle {
             id: loginButton
-            x: 32
-            y: loginPasswordBorder.y + loginPasswordBorder.height + 16
-            width: parent.width - 32 * 2
-            height: 36
+            x: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            y: {
+                return loginPasswordBorder.y + loginPasswordBorder.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+            }
+            width: parent.width - x * 2
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2 * 5;
+            }
             radius: {
                 return themeConfig.value("elementRedius", themeConfig.elementRedius);
             }
             color: {
-                return themeConfig.value("mediumColor", themeConfig.mediumColor);
+                return themeConfig.value("brightColor", themeConfig.brightColor);
             }
+            opacity: .7
             Text {
                 id: loginButtonLabel
                 anchors.fill: parent
                 text: qsTr("登录")
                 color: {
-                    return themeConfig.value("textColor", themeConfig.textColor);
+                    return themeConfig.value("lightColor", themeConfig.lightColor);
                 }
-                font.pixelSize: 24
+                font.pixelSize: {
+                    return themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 4 * 5;
+                }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
             MouseArea {
-                id: loginButtonArea
+                id: loginButtonMouseArea
                 anchors.fill: parent
                 hoverEnabled: true
                 onEntered: {
-                    loginButton.color = themeConfig.value("brightColor", themeConfig.brightColor);
-                    loginButtonLabel.color = themeConfig.value("lightColor", themeConfig.lightColor)
+                    loginButton.opacity = 1
                 }
                 onExited: {
-                    loginButton.color = themeConfig.value("mediumColor", themeConfig.mediumColor);
-                    loginButtonLabel.color = themeConfig.value("textColor", themeConfig.textColor);
+                    loginButton.opacity = .7
+                }
+                onClicked: {
+                    if (srcInput.length === 0) srcInput.focus = true;
+                    else if (loginUserInput.length === 0) loginUserInput.focus = true;
+                    else if (loginPasswordInput.length === 0) loginPasswordInput.focus = true;
+                    else {
+                    }
+                }
+            }
+        }
+        Text {
+            id: leftLink
+            x: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            y: {
+                return loginButton.y + loginButton.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            width: parent.width / 2 - x
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+            }
+            text: qsTr("扫码登录")
+            color: {
+                return themeConfig.value("brightColor", themeConfig.brightColor);
+            }
+            font.pixelSize: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+            }
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            opacity: .7
+            MouseArea {
+                id: leftLinkMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                onEntered: {
+                    leftLink.opacity = 1;
+                }
+                onExited: {
+                    leftLink.opacity = .7;
+                }
+                onClicked: {
+                    themeConfig.setValue("windowRadius", 24);
+                }
+            }
+        }
+        Text {
+            id: rightLink
+            x: parent.width / 2
+            y: {
+                return loginButton.y + loginButton.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2;
+            }
+            width: x - leftLink.x
+            height: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+            }
+            text: qsTr("注册账户")
+            color: {
+                return themeConfig.value("brightColor", themeConfig.brightColor);
+            }
+            font.pixelSize: {
+                return themeConfig.value("regularFontSize", themeConfig.regularFontSize);
+            }
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            opacity: .7
+            MouseArea {
+                id: rightLinkMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                onEntered: {
+                    rightLink.opacity = 1;
+                }
+                onExited: {
+                    rightLink.opacity = .7;
                 }
                 onClicked: {
                 }
@@ -364,16 +547,25 @@ Window {
     }
 
     Component.onCompleted: {
-        if (themeConfig.value("mediumColor", "NULL") === "NULL") {
-            themeConfig.setValue("windowRadius", "24");
-            themeConfig.setValue("elementRedius", "8");
+        if (themeConfig.value("windowRadius", "NULL") === "NULL")
+            themeConfig.setValue("windowRadius", 24);
+        if (themeConfig.value("elementRedius", "NULL") === "NULL")
+            themeConfig.setValue("elementRedius", 8);
+        if (themeConfig.value("regularFontSize", "NULL") === "NULL")
+            themeConfig.setValue("regularFontSize", 16);
+        if (themeConfig.value("darkColor", "NULL") === "NULL")
             themeConfig.setValue("darkColor", "#222831");
+        if (themeConfig.value("mediumColor", "NULL") === "NULL")
             themeConfig.setValue("mediumColor", "#393e46");
+        if (themeConfig.value("brightColor", "NULL") === "NULL")
             themeConfig.setValue("brightColor", "#00adb5");
+        if (themeConfig.value("lightColor", "NULL") === "NULL")
             themeConfig.setValue("lightColor", "#cbedde");
+        if (themeConfig.value("textColor", "NULL") === "NULL")
             themeConfig.setValue("textColor", "#687286");
-            themeConfig.sync();
-        }
+        if (themeConfig.value("shadowColor", "NULL") === "NULL")
+            themeConfig.setValue("shadowColor", "#161821");
+        themeConfig.sync();
     }
 
     Settings {
@@ -381,10 +573,12 @@ Window {
         category: "themeProfile"
         property int windowRadius: 24
         property int elementRedius: 8
+        property int regularFontSize: 16
         property string darkColor: "#222831"
         property string mediumColor: "#393e46"
         property string brightColor: "#00adb5"
         property string lightColor: "#cbedde"
         property string textColor: "#687286"
+        property string shadowColor: "#161821"
     }
 }
