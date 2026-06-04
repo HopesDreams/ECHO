@@ -2,4 +2,8 @@
     <qresource prefix="/">
         <file>login.qml</file>
     </qresource>
+    <qresource prefix="/fonts">
+        <file>fonts/0xProtoNerdFont-Regular.ttf</file>
+        <file>fonts/NotoSansCJK-Regular.ttc</file>
+    </qresource>
 </RCC>

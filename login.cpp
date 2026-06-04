@@ -1,5 +1,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QFont>
+#include <QFontDatabase>
+#include <QQmlContext>
 
 int main(int argc, char *argv[])
 {
@@ -8,9 +11,12 @@ int main(int argc, char *argv[])
 #endif
     QGuiApplication app(argc, argv);
 
+    QFontDatabase::addApplicationFont(":/fonts/fonts/0xProtoNerdFont-Regular.ttf");
+    notoSansCJKJP.setFamily("Noto Sans CJK JP");
+    app.setFont(notoSansCJKJP);
+
     app.setOrganizationName("keyChat");
     QQmlApplicationEngine engine;
-    const QUrl url(QStringLiteral("qrc:/login.qml"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,
