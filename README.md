@@ -176,6 +176,6 @@ ECHO ( ECHO Ciphers Hidden Ouroboros ) 是一款去中心化即时加密通讯�
 
 2.群组流程
 
-### 4.p2p
+### 4.p2p
 
 0.参照主流技术细节
