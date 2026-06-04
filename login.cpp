@@ -12,11 +12,14 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
 
     QFontDatabase::addApplicationFont(":/fonts/fonts/0xProtoNerdFont-Regular.ttf");
+    QFontDatabase::addApplicationFont(":/fonts/fonts/NotoSansCJK-Regular.ttc");
+    QFont notoSansCJKJP;
     notoSansCJKJP.setFamily("Noto Sans CJK JP");
     app.setFont(notoSansCJKJP);
 
     app.setOrganizationName("keyChat");
     QQmlApplicationEngine engine;
+    const QUrl url(QStringLiteral("qrc:/login.qml"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,
