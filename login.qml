@@ -858,12 +858,25 @@ Window {
     }
 
     Component.onCompleted: {
+        if (themeConfig.value("windowRadius") === NULL)
+            themeConfig.setValue("windowRadius", "24");
+        if (themeConfig.value("elementRedius") === NULL)
+        themeConfig.setValue("elementRedius", "8");
+        if (themeConfig.value("regularFontSize") === NULL)
+        themeConfig.setValue("regularFontSize", "16");
+        if (themeConfig.value("darkColor") === NULL)
         themeConfig.setValue("darkColor", "#222831");
+        if (themeConfig.value("mediumColor") === NULL)
         themeConfig.setValue("mediumColor", "#393e46");
+        if (themeConfig.value("brightColor") === NULL)
         themeConfig.setValue("brightColor", "#00adb5");
+        if (themeConfig.value("lightColor") === NULL)
         themeConfig.setValue("lightColor", "#cbedde");
+        if (themeConfig.value("textColor") === NULL)
         themeConfig.setValue("textColor", "#687286");
+        if (themeConfig.value("shadowColor") === NULL)
         themeConfig.setValue("shadowColor", "#161821");
+        if (themeConfig.value("nerdFont") === NULL)
         themeConfig.setValue("nerdFont", "0xProto Nerd Font");
         themeConfig.sync();
     }
