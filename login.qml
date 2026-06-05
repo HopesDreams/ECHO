@@ -87,7 +87,7 @@ Window {
                     return themeConfig.value("nerdFont");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("windowRadius") / 3 > themeConfig.value("regularFontSize") * 2 ? themeConfig.value("windowRadius") / 3 : themeConfig.value("regularFontSize") * 2;
+                    return Math.floor(themeConfig.value("windowRadius") / 3 > themeConfig.value("regularFontSize") * 2 ? themeConfig.value("windowRadius") / 3 : themeConfig.value("regularFontSize") * 2);
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -146,7 +146,7 @@ Window {
                 }
                 font.bold: true
                 font.pixelSize: {
-                    return themeConfig.value("windowRadius") / 2 > themeConfig.value("regularFontSize") * 2 ? themeConfig.value("windowRadius") / 2 : themeConfig.value("regularFontSize") * 2;
+                    return Math.floor(themeConfig.value("windowRadius") / 2 > themeConfig.value("regularFontSize") * 2 ? themeConfig.value("windowRadius") / 2 : themeConfig.value("regularFontSize") * 2);
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -293,7 +293,7 @@ Window {
                         return themeConfig.value("lightColor");
                     }
                     font.pixelSize: {
-                        return themeConfig.value("regularFontSize") / 4 * 3;
+                        return Math.floor(themeConfig.value("regularFontSize") / 4 * 3);
                     }
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -327,7 +327,7 @@ Window {
                     return themeConfig.value("lightColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize") / 4 * 3;
+                    return Math.floor(themeConfig.value("regularFontSize") / 4 * 3);
                 }
                 verticalAlignment: Text.AlignVCenter
             }
@@ -498,7 +498,7 @@ Window {
                     return themeConfig.value("lightColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize") / 4 * 5;
+                    return Math.floor(themeConfig.value("regularFontSize") / 4 * 5);
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -832,7 +832,7 @@ Window {
                     return themeConfig.value("lightColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize") / 4 * 5;
+                    return Math.floor(themeConfig.value("regularFontSize") / 4 * 5);
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
