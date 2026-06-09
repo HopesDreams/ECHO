@@ -21,6 +21,8 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(keyChat
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
+        tcpclient.h tcpclient.cpp
+
 
 
 

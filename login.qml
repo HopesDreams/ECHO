@@ -2,26 +2,52 @@ import QtCore
 import QtQuick
 import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
+import com.tcpclient
 
 Window {
     id: root
+
+    property int windowRadius: windowRadiusSetting.value
+    property int elementRedius: elementRadiusSetting.value
+    property int regularFontSize: regularFontSizeSetting.value
+    property int animationTime: animationTimeSetting.value
+
     width: {
-        return themeConfig.value("regularFontSize") * 24;
+        return root.regularFontSize * 24;
     }
     height: {
-        return themeConfig.value("regularFontSize") * 32;
+        return root.regularFontSize * 32;
     }
     visible: true
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
 
+    TcpClient {
+        id: client
+
+        onConnected: {
+            srcTestValue.text = "连接成功";
+        }
+
+        onDisconnected: {
+            srcTestValue.text = "连接断开";
+        }
+
+        onMessageReceived: (message)=> {
+        }
+
+        onErrorOccurred: (error)=> {
+            srcTestValue.text = "连接异常";
+        }
+    }
+
     DropShadow {
         anchors.fill: rootBack
         radius: {
-            return themeConfig.value("regularFontSize") / 4 * 3;
+            return root.regularFontSize / 4 * 3;
         }
         samples: {
-            return themeConfig.value("regularFontSize");
+            return root.regularFontSize;
         }
         color: {
             return themeConfig.value("shadowColor");
@@ -34,11 +60,11 @@ Window {
         anchors {
             fill: parent
             margins: {
-                return themeConfig.value("regularFontSize") / 2;
+                return root.regularFontSize / 2;
             }
         }
         radius: {
-            return themeConfig.value("windowRadius") / 2;
+            return root.windowRadius / 2;
         }
         color: {
             return themeConfig.value("darkColor");
@@ -56,17 +82,31 @@ Window {
                 left: parent.left
             }
             width: {
-                return themeConfig.value("windowRadius") > themeConfig.value("regularFontSize") * 3 ? themeConfig.value("windowRadius") : themeConfig.value("regularFontSize") * 3;
+                return root.windowRadius > root.regularFontSize * 3 ? root.windowRadius : root.regularFontSize * 3;
             }
             height: width
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             topLeftRadius: {
-                return themeConfig.value("windowRadius");
+                return root.windowRadius;
             }
             color: {
                 return themeConfig.value("darkColor");
+            }
+            ColorAnimation {
+                id: settingParallelAnimation
+                target: setting
+                property: "color"
+                to: themeConfig.value("brightColor")
+                duration: root.animationTime
+            }
+            ColorAnimation {
+                id: settingParallelAnimationReverse
+                target: setting
+                property: "color"
+                to: themeConfig.value("darkColor")
+                duration: root.animationTime
             }
             Text {
                 id: settingLabel
@@ -87,7 +127,21 @@ Window {
                     return themeConfig.value("nerdFont");
                 }
                 font.pixelSize: {
-                    return Math.floor(themeConfig.value("windowRadius") / 3 > themeConfig.value("regularFontSize") * 2 ? themeConfig.value("windowRadius") / 3 : themeConfig.value("regularFontSize") * 2);
+                    return Math.floor(root.windowRadius / 3 > root.regularFontSize * 2 ? root.windowRadius / 3 : root.regularFontSize * 2);
+                }
+                ColorAnimation {
+                    id: settingLabelParallelAnimation
+                    target: settingLabel
+                    property: "color"
+                    to: themeConfig.value("lightColor")
+                    duration: root.animationTime
+                }
+                ColorAnimation {
+                    id: settingLabelParallelAnimationReverse
+                    target: settingLabel
+                    property: "color"
+                    to: themeConfig.value("textColor")
+                    duration: root.animationTime
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -97,12 +151,16 @@ Window {
                 anchors.fill: parent
                 hoverEnabled: true
                 onEntered: {
-                    setting.color = themeConfig.value("brightColor");
-                    settingLabel.color = themeConfig.value("lightColor")
+                    settingParallelAnimationReverse.stop();
+                    settingLabelParallelAnimationReverse.stop();
+                    settingParallelAnimation.start();
+                    settingLabelParallelAnimation.start();
                 }
                 onExited: {
-                    setting.color = themeConfig.value("darkColor");
-                    settingLabel.color = themeConfig.value("textColor");
+                    settingParallelAnimation.stop();
+                    settingLabelParallelAnimation.stop();
+                    settingParallelAnimationReverse.start();
+                    settingLabelParallelAnimationReverse.start();
                 }
                 onClicked: {
                     loginArea.visible = (!loginArea.visible);
@@ -118,17 +176,31 @@ Window {
                 right: parent.right
             }
             width: {
-                return themeConfig.value("windowRadius") > themeConfig.value("regularFontSize") * 3 ? themeConfig.value("windowRadius") : themeConfig.value("regularFontSize") * 3;
+                return root.windowRadius > root.regularFontSize * 3 ? root.windowRadius : root.regularFontSize * 3;
             }
             height: width
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             topRightRadius: {
-                return themeConfig.value("windowRadius");
+                return root.windowRadius;
             }
             color: {
                 return themeConfig.value("darkColor");
+            }
+            ColorAnimation {
+                id: exitParallelAnimation
+                target: exit
+                property: "color"
+                to: themeConfig.value("brightColor")
+                duration: root.animationTime
+            }
+            ColorAnimation {
+                id: exitParallelAnimationReverse
+                target: exit
+                property: "color"
+                to: themeConfig.value("darkColor")
+                duration: root.animationTime
             }
             Text {
                 id: exitLabel
@@ -146,7 +218,21 @@ Window {
                 }
                 font.bold: true
                 font.pixelSize: {
-                    return Math.floor(themeConfig.value("windowRadius") / 2 > themeConfig.value("regularFontSize") * 2 ? themeConfig.value("windowRadius") / 2 : themeConfig.value("regularFontSize") * 2);
+                    return Math.floor(root.windowRadius / 2 > root.regularFontSize * 2 ? root.windowRadius / 2 : root.regularFontSize * 2);
+                }
+                ColorAnimation {
+                    id: exitLabelParallelAnimation
+                    target: exitLabel
+                    property: "color"
+                    to: themeConfig.value("lightColor")
+                    duration: root.animationTime
+                }
+                ColorAnimation {
+                    id: exitLabelParallelAnimationReverse
+                    target: exitLabel
+                    property: "color"
+                    to: themeConfig.value("textColor")
+                    duration: root.animationTime
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -156,12 +242,16 @@ Window {
                 anchors.fill: parent
                 hoverEnabled: true
                 onEntered: {
-                    exit.color = themeConfig.value("brightColor");
-                    exitLabel.color = themeConfig.value("lightColor")
+                    exitParallelAnimationReverse.stop();
+                    exitLabelParallelAnimationReverse.stop();
+                    exitParallelAnimation.start();
+                    exitLabelParallelAnimation.start();
                 }
                 onExited: {
-                    exit.color = themeConfig.value("darkColor");
-                    exitLabel.color = themeConfig.value("textColor");
+                    exitParallelAnimation.stop();
+                    exitLabelParallelAnimation.stop();
+                    exitParallelAnimationReverse.start();
+                    exitLabelParallelAnimationReverse.start();
                 }
                 onClicked: {
                     Qt.quit();
@@ -179,10 +269,10 @@ Window {
         y: rootBack.height / 3
         height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: {
-            return themeConfig.value("windowRadius");
+            return root.windowRadius;
         }
         bottomRightRadius: {
-            return themeConfig.value("windowRadius");
+            return root.windowRadius;
         }
         color: {
             return themeConfig.value("darkColor");
@@ -190,14 +280,14 @@ Window {
         Rectangle {
             id: srcBorder
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return srcInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
@@ -209,7 +299,7 @@ Window {
                     margins: 1
                 }
                 radius: {
-                    return themeConfig.value("elementRedius");
+                    return root.elementRedius;
                 }
                 color: {
                     return themeConfig.value("mediumColor");
@@ -218,34 +308,34 @@ Window {
                     id: srcInput
                     anchors.fill: parent
                     leftPadding: {
-                        return themeConfig.value("regularFontSize") / 2;
+                        return root.regularFontSize / 2;
                     }
                     rightPadding: {
-                        return themeConfig.value("regularFontSize") / 2;
+                        return root.regularFontSize / 2;
                     }
                     clip: true
                     color: {
                         return themeConfig.value("lightColor");
                     }
                     font.pixelSize: {
-                        return themeConfig.value("regularFontSize");
+                        return root.regularFontSize;
                     }
                     verticalAlignment: Text.AlignVCenter
                     Text {
                         id: srcInputPlaceholder
                         anchors.fill: parent
                         leftPadding: {
-                            return themeConfig.value("regularFontSize") / 2;
+                            return root.regularFontSize / 2;
                         }
                         rightPadding: {
-                            return themeConfig.value("regularFontSize") / 2;
+                            return root.regularFontSize / 2;
                         }
                         text: qsTr("于此键入服务地址")
                         color: {
                             return themeConfig.value("textColor");
                         }
                         font.pixelSize: {
-                            return themeConfig.value("regularFontSize");
+                            return root.regularFontSize;
                         }
                         verticalAlignment: Text.AlignVCenter
                         visible: srcInput.length === 0 && !srcInput.activeFocus
@@ -256,14 +346,14 @@ Window {
         Rectangle {
             id: srcTestArea
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return srcBorder.y + srcBorder.height + themeConfig.value("regularFontSize") / 2;
+                return srcBorder.y + srcBorder.height + root.regularFontSize / 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") / 2 * 3;
+                return root.regularFontSize / 2 * 3;
             }
             color: {
                 return themeConfig.value("darkColor");
@@ -276,15 +366,29 @@ Window {
                     bottom: parent.bottom
                 }
                 width: {
-                    return themeConfig.value("regularFontSize") * 5;
+                    return root.regularFontSize * 5;
                 }
                 radius: {
-                    return themeConfig.value("elementRedius");
+                    return root.elementRedius;
                 }
                 color: {
                     return themeConfig.value("brightColor");
                 }
                 opacity: .7
+                NumberAnimation {
+                    id: srcTestButtonParallelAnimation
+                    target: srcTestButton
+                    property: "opacity"
+                    to: 1
+                    duration: root.animationTime
+                }
+                NumberAnimation {
+                    id: srcTestButtonParallelAnimationReverse
+                    target: srcTestButton
+                    property: "opacity"
+                    to: .7
+                    duration: root.animationTime
+                }
                 Text {
                     id: srcTestButtonLabel
                     anchors.fill: parent
@@ -292,8 +396,9 @@ Window {
                     color: {
                         return themeConfig.value("lightColor");
                     }
+                    font.bold: true
                     font.pixelSize: {
-                        return Math.floor(themeConfig.value("regularFontSize") / 4 * 3);
+                        return Math.floor(root.regularFontSize / 4 * 3);
                     }
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -303,14 +408,19 @@ Window {
                     anchors.fill: parent
                     hoverEnabled: true
                     onEntered: {
-                        srcTestButton.opacity = 1
+                        srcTestButtonParallelAnimationReverse.stop();
+                        srcTestButtonParallelAnimation.start();
                     }
                     onExited: {
-                        srcTestButton.opacity = .7
+                        srcTestButtonParallelAnimation.stop();
+                        srcTestButtonParallelAnimationReverse.start();
                     }
                     onClicked: {
                         if (srcInput.length === 0) srcInput.focus = true;
                         else {
+                            let srcHost = srcInput.text.substring(0, srcInput.text.indexOf(":"));
+                            let srcPort = srcInput.text.substring(srcInput.text.indexOf(":") + 1, srcInput.text.length);
+                            client.connectToHost(srcHost, srcPort);
                         }
                     }
                 }
@@ -327,7 +437,7 @@ Window {
                     return themeConfig.value("lightColor");
                 }
                 font.pixelSize: {
-                    return Math.floor(themeConfig.value("regularFontSize") / 4 * 3);
+                    return Math.floor(root.regularFontSize / 4 * 3);
                 }
                 verticalAlignment: Text.AlignVCenter
             }
@@ -335,17 +445,17 @@ Window {
         Rectangle {
             id: loginUserBorder
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return srcTestArea.y + srcTestArea.height + themeConfig.value("regularFontSize") * 2;
+                return srcTestArea.y + srcTestArea.height + root.regularFontSize * 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return loginUserInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
@@ -357,7 +467,7 @@ Window {
                     margins: 1
                 }
                 radius: {
-                    return themeConfig.value("elementRedius");
+                    return root.elementRedius;
                 }
                 color: {
                     return themeConfig.value("mediumColor");
@@ -366,34 +476,34 @@ Window {
                     id: loginUserInput
                     anchors.fill: parent
                     leftPadding: {
-                        return themeConfig.value("regularFontSize") / 2;
+                        return root.regularFontSize / 2;
                     }
                     rightPadding: {
-                        return themeConfig.value("regularFontSize") / 2;
+                        return root.regularFontSize / 2;
                     }
                     clip: true
                     color: {
                         return themeConfig.value("lightColor");
                     }
                     font.pixelSize: {
-                        return themeConfig.value("regularFontSize");
+                        return root.regularFontSize;
                     }
                     verticalAlignment: Text.AlignVCenter
                     Text {
                         id: loginUserInputPlaceholder
                         anchors.fill: parent
                         leftPadding: {
-                            return themeConfig.value("regularFontSize") / 2;
+                            return root.regularFontSize / 2;
                         }
                         rightPadding: {
-                            return themeConfig.value("regularFontSize") / 2;
+                            return root.regularFontSize / 2;
                         }
                         text: qsTr("于此键入账户")
                         color: {
                             return themeConfig.value("textColor");
                         }
                         font.pixelSize: {
-                            return themeConfig.value("regularFontSize");
+                            return root.regularFontSize;
                         }
                         verticalAlignment: Text.AlignVCenter
                         visible: loginUserInput.length === 0 && !loginUserInput.activeFocus
@@ -404,17 +514,17 @@ Window {
         Rectangle {
             id: loginPasswordBorder
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return loginUserBorder.y + loginUserBorder.height + themeConfig.value("regularFontSize") / 2;
+                return loginUserBorder.y + loginUserBorder.height + root.regularFontSize / 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return loginPasswordInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
@@ -426,7 +536,7 @@ Window {
                     margins: 1
                 }
                 radius: {
-                    return themeConfig.value("elementRedius");
+                    return root.elementRedius;
                 }
                 color: {
                     return themeConfig.value("mediumColor");
@@ -435,10 +545,10 @@ Window {
                     id: loginPasswordInput
                     anchors.fill: parent
                     leftPadding: {
-                        return themeConfig.value("regularFontSize") / 2;
+                        return root.regularFontSize / 2;
                     }
                     rightPadding: {
-                        return themeConfig.value("regularFontSize") / 2;
+                        return root.regularFontSize / 2;
                     }
                     clip: true
                     echoMode: TextInput.Password
@@ -446,24 +556,24 @@ Window {
                         return themeConfig.value("lightColor");
                     }
                     font.pixelSize: {
-                        return themeConfig.value("regularFontSize");
+                        return root.regularFontSize;
                     }
                     verticalAlignment: Text.AlignVCenter
                     Text {
                         id: loginPasswordInputPlaceholder
                         anchors.fill: parent
                         leftPadding: {
-                            return themeConfig.value("regularFontSize") / 2;
+                            return root.regularFontSize / 2;
                         }
                         rightPadding: {
-                            return themeConfig.value("regularFontSize") / 2;
+                            return root.regularFontSize / 2;
                         }
                         text: qsTr("于此键入密码")
                         color: {
                             return themeConfig.value("textColor");
                         }
                         font.pixelSize: {
-                            return themeConfig.value("regularFontSize");
+                            return root.regularFontSize;
                         }
                         verticalAlignment: Text.AlignVCenter
                         visible: loginPasswordInput.length === 0 && !loginPasswordInput.activeFocus
@@ -474,22 +584,36 @@ Window {
         Rectangle {
             id: loginButton
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return loginPasswordBorder.y + loginPasswordBorder.height + themeConfig.value("regularFontSize") * 1;
+                return loginPasswordBorder.y + loginPasswordBorder.height + root.regularFontSize * 1;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") / 2 * 5;
+                return root.regularFontSize / 2 * 5;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return themeConfig.value("brightColor");
             }
             opacity: .7
+            NumberAnimation {
+                id: loginButtonParallelAnimation
+                target: loginButton
+                property: "opacity"
+                to: 1
+                duration: root.animationTime
+            }
+            NumberAnimation {
+                id: loginButtonParallelAnimationReverse
+                target: loginButton
+                property: "opacity"
+                to: .7
+                duration: root.animationTime
+            }
             Text {
                 id: loginButtonLabel
                 anchors.fill: parent
@@ -497,8 +621,9 @@ Window {
                 color: {
                     return themeConfig.value("lightColor");
                 }
+                font.bold: true
                 font.pixelSize: {
-                    return Math.floor(themeConfig.value("regularFontSize") / 4 * 5);
+                    return Math.floor(root.regularFontSize / 4 * 5);
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -508,10 +633,12 @@ Window {
                 anchors.fill: parent
                 hoverEnabled: true
                 onEntered: {
-                    loginButton.opacity = 1
+                    loginButtonParallelAnimationReverse.stop();
+                    loginButtonParallelAnimation.start();
                 }
                 onExited: {
-                    loginButton.opacity = .7
+                    loginButtonParallelAnimation.stop();
+                    loginButtonParallelAnimationReverse.start();
                 }
                 onClicked: {
                     if (srcInput.length === 0) srcInput.focus = true;
@@ -525,21 +652,21 @@ Window {
         Text {
             id: leftLink
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return loginButton.y + loginButton.height + themeConfig.value("regularFontSize") * 2;
+                return loginButton.y + loginButton.height + root.regularFontSize * 2;
             }
             width: parent.width / 2 - x
             height: {
-                return themeConfig.value("regularFontSize");
+                return root.regularFontSize;
             }
             text: qsTr("扫码登录")
             color: {
                 return themeConfig.value("brightColor");
             }
             font.pixelSize: {
-                return themeConfig.value("regularFontSize");
+                return root.regularFontSize;
             }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -562,18 +689,18 @@ Window {
             id: rightLink
             x: parent.width / 2
             y: {
-                return loginButton.y + loginButton.height + themeConfig.value("regularFontSize") * 2;
+                return loginButton.y + loginButton.height + root.regularFontSize * 2;
             }
             width: x - leftLink.x
             height: {
-                return themeConfig.value("regularFontSize");
+                return root.regularFontSize;
             }
             text: qsTr("注册账户")
             color: {
                 return themeConfig.value("brightColor");
             }
             font.pixelSize: {
-                return themeConfig.value("regularFontSize");
+                return root.regularFontSize;
             }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -604,10 +731,10 @@ Window {
         y: parent.height / 4
         height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: {
-            return themeConfig.value("windowRadius");
+            return root.windowRadius;
         }
         bottomRightRadius: {
-            return themeConfig.value("windowRadius");
+            return root.windowRadius;
         }
         color: {
             return themeConfig.value("darkColor");
@@ -615,14 +742,14 @@ Window {
         Rectangle {
             id: windowRadiusSettingArea
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return srcInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
@@ -654,7 +781,7 @@ Window {
                     return themeConfig.value("textColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize");
+                    return root.regularFontSize;
                 }
             }
             Text {
@@ -670,24 +797,24 @@ Window {
                     return themeConfig.value("textColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize");
+                    return root.regularFontSize;
                 }
             }
         }
         Rectangle {
             id: elementRadiusSettingArea
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return windowRadiusSettingArea.y + windowRadiusSettingArea.height + themeConfig.value("regularFontSize") * 2;
+                return windowRadiusSettingArea.y + windowRadiusSettingArea.height + root.regularFontSize * 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return srcInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
@@ -719,7 +846,7 @@ Window {
                     return themeConfig.value("textColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize");
+                    return root.regularFontSize;
                 }
             }
             Text {
@@ -735,24 +862,24 @@ Window {
                     return themeConfig.value("textColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize");
+                    return root.regularFontSize;
                 }
             }
         }
         Rectangle {
             id: regularFontSizeSettingArea
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return elementRadiusSettingArea.y + elementRadiusSettingArea.height + themeConfig.value("regularFontSize") * 2;
+                return elementRadiusSettingArea.y + elementRadiusSettingArea.height + root.regularFontSize * 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return srcInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
@@ -785,7 +912,7 @@ Window {
                     return themeConfig.value("textColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize");
+                    return root.regularFontSize;
                 }
             }
             Text {
@@ -801,38 +928,118 @@ Window {
                     return themeConfig.value("textColor");
                 }
                 font.pixelSize: {
-                    return themeConfig.value("regularFontSize");
+                    return root.regularFontSize;
+                }
+            }
+        }
+        Rectangle {
+            id: animationTimeSettingArea
+            x: {
+                return root.regularFontSize * 2;
+            }
+            y: {
+                return regularFontSizeSettingArea.y + regularFontSizeSettingArea.height + root.regularFontSize * 2;
+            }
+            width: parent.width - x * 2
+            height: {
+                return root.regularFontSize * 2;
+            }
+            radius: {
+                return root.elementRedius;
+            }
+            color: {
+                return srcInput.activeFocus ? themeConfig.value("brightColor") : themeConfig.value("darkColor");
+            }
+            Slider {
+                id: animationTimeSetting
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                }
+                height: parent.height / 2
+                from: 0
+                to: 3000
+                value: {
+                    return themeConfig.value("animationTime");
+                }
+                stepSize: 50
+            }
+            Text {
+                id: animationTimeSettingLabel
+                anchors {
+                    top: animationTimeSetting.bottom
+                    left: parent.left
+                    bottom: parent.bottom
+                }
+                height: parent.height / 2
+                text: qsTr("动画过渡时间")
+                color: {
+                    return themeConfig.value("textColor");
+                }
+                font.pixelSize: {
+                    return root.regularFontSize;
+                }
+            }
+            Text {
+                id: animationTimeSettingValue
+                anchors {
+                    top: animationTimeSetting.bottom
+                    right: parent.right
+                    bottom: parent.bottom
+                }
+                height: parent.height / 2
+                text: animationTimeSetting.value
+                color: {
+                    return themeConfig.value("textColor");
+                }
+                font.pixelSize: {
+                    return root.regularFontSize;
                 }
             }
         }
         Rectangle {
             id: settingButton
             x: {
-                return themeConfig.value("regularFontSize") * 2;
+                return root.regularFontSize * 2;
             }
             y: {
-                return regularFontSizeSettingArea.y + regularFontSizeSettingArea.height + themeConfig.value("regularFontSize") * 2;
+                return animationTimeSettingArea.y + animationTimeSettingArea.height + root.regularFontSize * 2;
             }
             width: parent.width - x * 2
             height: {
-                return themeConfig.value("regularFontSize") / 2 * 5;
+                return root.regularFontSize / 2 * 5;
             }
             radius: {
-                return themeConfig.value("elementRedius");
+                return root.elementRedius;
             }
             color: {
                 return themeConfig.value("brightColor");
             }
             opacity: .7
+            NumberAnimation {
+                id: settingButtonParallelAnimation
+                target: settingButton
+                property: "opacity"
+                to: 1
+                duration: root.animationTime
+            }
+            NumberAnimation {
+                id: settingButtonParallelAnimationReverse
+                target: settingButton
+                property: "opacity"
+                to: .7
+                duration: root.animationTime
+            }
             Text {
                 id: settingButtonLabel
                 anchors.fill: parent
-                text: qsTr("保存设置(下次启动生效)")
+                text: qsTr("保存设置")
                 color: {
                     return themeConfig.value("lightColor");
                 }
                 font.pixelSize: {
-                    return Math.floor(themeConfig.value("regularFontSize") / 4 * 5);
+                    return Math.floor(root.regularFontSize / 4 * 5);
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -842,15 +1049,18 @@ Window {
                 anchors.fill: parent
                 hoverEnabled: true
                 onEntered: {
-                    settingButton.opacity = 1
+                    settingButtonParallelAnimationReverse.stop();
+                    settingButtonParallelAnimation.start();
                 }
                 onExited: {
-                    settingButton.opacity = .7
+                    settingButtonParallelAnimation.stop();
+                    settingButtonParallelAnimationReverse.start();
                 }
                 onClicked: {
                     themeConfig.setValue("windowRadius", windowRadiusSetting.value);
                     themeConfig.setValue("elementRedius", elementRadiusSetting.value);
                     themeConfig.setValue("regularFontSize", regularFontSizeSetting.value);
+                    themeConfig.setValue("animationTime", animationTimeSetting.value);
                     themeConfig.sync();
                 }
             }
@@ -858,26 +1068,51 @@ Window {
     }
 
     Component.onCompleted: {
-        if (themeConfig.value("windowRadius", "NULL") === "NULL")
+        let res = false;
+        if (themeConfig.value("windowRadius", "NULL") === "NULL") {
             themeConfig.setValue("windowRadius", themeConfig.windowRadius);
-        if (themeConfig.value("elementRedius", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("elementRedius", "NULL") === "NULL") {
             themeConfig.setValue("elementRedius", themeConfig.elementRedius);
-        if (themeConfig.value("regularFontSize", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("regularFontSize", "NULL") === "NULL") {
             themeConfig.setValue("regularFontSize", themeConfig.regularFontSize);
-        if (themeConfig.value("darkColor", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("animationTime", "NULL") === "NULL") {
+            themeConfig.setValue("animationTime", themeConfig.animationTime);
+            res = true;
+        }
+        if (themeConfig.value("darkColor", "NULL") === "NULL") {
             themeConfig.setValue("darkColor", themeConfig.darkColor);
-        if (themeConfig.value("mediumColor", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("mediumColor", "NULL") === "NULL") {
             themeConfig.setValue("mediumColor", themeConfig.mediumColor);
-        if (themeConfig.value("brightColor", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("brightColor", "NULL") === "NULL") {
             themeConfig.setValue("brightColor", themeConfig.brightColor);
-        if (themeConfig.value("lightColor", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("lightColor", "NULL") === "NULL") {
             themeConfig.setValue("lightColor", themeConfig.lightColor);
-        if (themeConfig.value("textColor", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("textColor", "NULL") === "NULL") {
             themeConfig.setValue("textColor", themeConfig.textColor);
-        if (themeConfig.value("shadowColor", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("shadowColor", "NULL") === "NULL") {
             themeConfig.setValue("shadowColor", themeConfig.shadowColor);
-        if (themeConfig.value("nerdFont", "NULL") === "NULL")
+            res = true;
+        }
+        if (themeConfig.value("nerdFont", "NULL") === "NULL") {
             themeConfig.setValue("nerdFont", themeConfig.nerdFont);
+            res = true;
+        }
         themeConfig.sync();
     }
 
@@ -887,6 +1122,7 @@ Window {
         property int windowRadius: 24
         property int elementRedius: 8
         property int regularFontSize: 16
+        property int animationTime: 100
         property string darkColor: "#222831"
         property string mediumColor: "#393e46"
         property string brightColor: "#00adb5"
