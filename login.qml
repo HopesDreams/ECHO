@@ -1,3 +1,4 @@
+import QtQml
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -8,6 +9,9 @@ import "qrc:/"
 
 Window {
     id: root
+
+    property string configDirName: "/config"
+
     width: regularFontSizeSetting.sliderBody.value * 24
     height: regularFontSizeSetting.sliderBody.value * 32
     visible: true
@@ -34,9 +38,9 @@ Window {
 
     DropShadow {
         anchors.fill: rootBack
-        radius: regularFontSizeSetting.sliderBody.value / 4 * 3
+        radius: 12
         samples: regularFontSizeSetting.sliderBody.value
-        color: shadowColorSettingInput.textInput.text
+        color: shadowColorSettingInput.colorInput.text
         source: rootBack
     }
 
@@ -46,8 +50,8 @@ Window {
             fill: parent
             margins: regularFontSizeSetting.sliderBody.value / 2
         }
-        radius: windowRadiusSetting.sliderBody.value / 2
-        color: darkColorSettingInput.textInput.text
+        radius: windowRadiusSetting.sliderBody.value
+        color: backColorSettingInput.colorInput.text
         MouseArea {
             anchors.fill: parent
             onPressed: (mouse) => {
@@ -64,19 +68,19 @@ Window {
             height: width
             radius: elementRadiusSetting.sliderBody.value
             topLeftRadius: windowRadiusSetting.sliderBody.value
-            color: darkColorSettingInput.textInput.text
+            color: backColorSettingInput.colorInput.text
             ColorAnimation {
                 id: settingParallelAnimation
                 target: setting
                 property: "color"
-                to: brightColorSettingInput.textInput.text
+                to: brightColorSettingInput.colorInput.text
                 duration: animationTimeSetting.sliderBody.value
             }
             ColorAnimation {
                 id: settingParallelAnimationReverse
                 target: setting
                 property: "color"
-                to: darkColorSettingInput.textInput.text
+                to: backColorSettingInput.colorInput.text
                 duration: animationTimeSetting.sliderBody.value
             }
             Text {
@@ -88,24 +92,22 @@ Window {
                 }
                 width: parent.width + this.font.pixelSize / 4
                 text: loginArea.visible ? qsTr("") : qsTr("󰮲")
-                color: textColorSettingInput.textInput.text
+                color: textColorSettingInput.colorInput.text
                 font.bold: true
-                font.family: themeConfig.value("nerdFont")
-                font.pixelSize: {
-                    return Math.floor(windowRadiusSetting.sliderBody.value / 3 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 3 : regularFontSizeSetting.sliderBody.value * 2);
-                }
+                font.family: themeConfig.value("nerdFont", themeConfig.nerdFont)
+                font.pixelSize: Math.floor(windowRadiusSetting.sliderBody.value / 3 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 3 : regularFontSizeSetting.sliderBody.value * 2)
                 ColorAnimation {
                     id: settingLabelParallelAnimation
                     target: settingLabel
                     property: "color"
-                    to: lightColorSettingInput.textInput.text
+                    to: lightColorSettingInput.colorInput.text
                     duration: animationTimeSetting.sliderBody.value
                 }
                 ColorAnimation {
                     id: settingLabelParallelAnimationReverse
                     target: settingLabel
                     property: "color"
-                    to: textColorSettingInput.textInput.text
+                    to: textColorSettingInput.colorInput.text
                     duration: animationTimeSetting.sliderBody.value
                 }
                 horizontalAlignment: Text.AlignHCenter
@@ -150,19 +152,19 @@ Window {
             height: width
             radius: elementRadiusSetting.sliderBody.value
             topRightRadius: windowRadiusSetting.sliderBody.value
-            color: darkColorSettingInput.textInput.text
+            color: backColorSettingInput.colorInput.text
             ColorAnimation {
                 id: exitParallelAnimation
                 target: exit
                 property: "color"
-                to: brightColorSettingInput.textInput.text
+                to: brightColorSettingInput.colorInput.text
                 duration: animationTimeSetting.sliderBody.value
             }
             ColorAnimation {
                 id: exitParallelAnimationReverse
                 target: exit
                 property: "color"
-                to: darkColorSettingInput.textInput.text
+                to: backColorSettingInput.colorInput.text
                 duration: animationTimeSetting.sliderBody.value
             }
             Text {
@@ -176,23 +178,21 @@ Window {
                     return parent.width;
                 }
                 text: qsTr("")
-                color: textColorSettingInput.textInput.text
+                color: textColorSettingInput.colorInput.text
                 font.bold: true
-                font.pixelSize: {
-                    return Math.floor(windowRadiusSetting.sliderBody.value / 2 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 2 : regularFontSizeSetting.sliderBody.value * 2);
-                }
+                font.pixelSize: Math.floor(windowRadiusSetting.sliderBody.value / 2 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 2 : regularFontSizeSetting.sliderBody.value * 2)
                 ColorAnimation {
                     id: exitLabelParallelAnimation
                     target: exitLabel
                     property: "color"
-                    to: lightColorSettingInput.textInput.text
+                    to: lightColorSettingInput.colorInput.text
                     duration: animationTimeSetting.sliderBody.value
                 }
                 ColorAnimation {
                     id: exitLabelParallelAnimationReverse
                     target: exitLabel
                     property: "color"
-                    to: textColorSettingInput.textInput.text
+                    to: textColorSettingInput.colorInput.text
                     duration: animationTimeSetting.sliderBody.value
                 }
                 horizontalAlignment: Text.AlignHCenter
@@ -231,17 +231,17 @@ Window {
         height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: windowRadiusSetting.sliderBody.value
         bottomRightRadius: windowRadiusSetting.sliderBody.value
-        color: darkColorSettingInput.textInput.text
+        color: backColorSettingInput.colorInput.text
         TextInputItem {
             id: srcInput
             textInputItemRadius: elementRadiusSetting.sliderBody.value
-            textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-            textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-            textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-            textInputItemTextColor: lightColorSettingInput.textInput.text
+            textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+            textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+            textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+            textInputItemTextColor: lightColorSettingInput.colorInput.text
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此键入服务地址")
-            textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+            textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
             x: regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
             height: regularFontSizeSetting.sliderBody.value * 2
@@ -252,17 +252,15 @@ Window {
             y: srcInput.y + srcInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
             height: regularFontSizeSetting.sliderBody.value / 2 * 3
-            color: darkColorSettingInput.textInput.text
+            color: backColorSettingInput.colorInput.text
             ButtonItem {
                 id: srcTestButton
                 buttonItemRadius: elementRadiusSetting.sliderBody.value
-                buttonItemBackgroundColor: brightColorSettingInput.textInput.text
+                buttonItemBackgroundColor: brightColorSettingInput.colorInput.text
                 buttonItemAnimationTime: animationTimeSetting.sliderBody.value
                 buttonItemLabelText: qsTr("测试连接")
-                buttonItemLabelColor: lightColorSettingInput.textInput.text
-                buttonItemLabelSize: {
-                    return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 3);
-                }
+                buttonItemLabelColor: lightColorSettingInput.colorInput.text
+                buttonItemLabelSize: Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 3)
                 function buttonItemClick() {
                     if (srcInput.textInput.length === 0) srcInput.textInput.focus = true;
                     else {
@@ -290,23 +288,21 @@ Window {
                     bottom: parent.bottom
                 }
                 text: qsTr("尚未测试")
-                color: lightColorSettingInput.textInput.text
-                font.pixelSize: {
-                    return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 3);
-                }
+                color: lightColorSettingInput.colorInput.text
+                font.pixelSize: Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 3)
                 verticalAlignment: Text.AlignVCenter
             }
         }
         TextInputItem {
             id: loginUserInput
             textInputItemRadius: elementRadiusSetting.sliderBody.value
-            textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-            textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-            textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-            textInputItemTextColor: lightColorSettingInput.textInput.text
+            textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+            textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+            textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+            textInputItemTextColor: lightColorSettingInput.colorInput.text
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此键入账户")
-            textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+            textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
             x: regularFontSizeSetting.sliderBody.value * 2
             y: srcTestArea.y + srcTestArea.height + regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
@@ -315,13 +311,13 @@ Window {
         TextInputItem {
             id: loginPasswordInput
             textInputItemRadius: elementRadiusSetting.sliderBody.value
-            textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-            textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-            textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-            textInputItemTextColor: lightColorSettingInput.textInput.text
+            textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+            textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+            textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+            textInputItemTextColor: lightColorSettingInput.colorInput.text
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此键入密码")
-            textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+            textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
             x: regularFontSizeSetting.sliderBody.value * 2
             y: loginUserInput.y + loginUserInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -330,13 +326,11 @@ Window {
         ButtonItem {
             id: loginButton
             buttonItemRadius: elementRadiusSetting.sliderBody.value
-            buttonItemBackgroundColor: brightColorSettingInput.textInput.text
+            buttonItemBackgroundColor: brightColorSettingInput.colorInput.text
             buttonItemAnimationTime: animationTimeSetting.sliderBody.value
             buttonItemLabelText: qsTr("登录")
-            buttonItemLabelColor: lightColorSettingInput.textInput.text
-            buttonItemLabelSize: {
-                return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5);
-            }
+            buttonItemLabelColor: lightColorSettingInput.colorInput.text
+            buttonItemLabelSize: Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5)
             function buttonItemClick() {
                 if (!srcInput.textInput.focus && !loginUserInput.textInput.focus && !loginPasswordInput.textInput.focus)
                     if (srcInput.textInput.length === 0) srcInput.textInput.focus = true;
@@ -357,7 +351,7 @@ Window {
             width: parent.width / 2 - x
             height: regularFontSizeSetting.sliderBody.value
             labelText: qsTr("扫码登录")
-            labelColor: brightColorSettingInput.textInput.text
+            labelColor: brightColorSettingInput.colorInput.text
             labelSize: regularFontSizeSetting.sliderBody.value
             animationTime: animationTimeSetting.sliderBody.value
             function linkItemClick() {
@@ -374,7 +368,7 @@ Window {
             width: signLeftLink.width
             height: regularFontSizeSetting.sliderBody.value
             labelText: qsTr("注册账户")
-            labelColor: brightColorSettingInput.textInput.text
+            labelColor: brightColorSettingInput.colorInput.text
             labelSize: regularFontSizeSetting.sliderBody.value
             animationTime: animationTimeSetting.sliderBody.value
             function linkItemClick() {
@@ -397,18 +391,18 @@ Window {
         height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: windowRadiusSetting.sliderBody.value
         bottomRightRadius: windowRadiusSetting.sliderBody.value
-        color: darkColorSettingInput.textInput.text
+        color: backColorSettingInput.colorInput.text
         SliderItem {
             id: windowRadiusSetting
             sliderItemRadius: elementRadiusSetting.sliderBody.value
-            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
-            sliderItemTo: 64
+            sliderItemBackgroundColor: backColorSettingInput.colorInput.text
+            sliderItemTo: 56
             sliderItemValue: themeConfig.value("windowRadius", themeConfig.windowRadius)
             sliderItemStepSize: 1
-            sliderItemColor: mediumColorSettingInput.textInput.text
-            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemColor: foreColorSettingInput.colorInput.text
+            sliderItemHandleColor: textColorSettingInput.colorInput.text
             sliderItemLabelText: qsTr("窗口圆角尺寸")
-            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
             x: regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
@@ -417,14 +411,14 @@ Window {
         SliderItem {
             id: elementRadiusSetting
             sliderItemRadius: elementRadiusSetting.sliderBody.value
-            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemTo: windowRadiusSetting.sliderBody.value / 2
             sliderItemValue: themeConfig.value("elementRedius", themeConfig.elementRedius)
             sliderItemStepSize: 1
-            sliderItemColor: mediumColorSettingInput.textInput.text
-            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemColor: foreColorSettingInput.colorInput.text
+            sliderItemHandleColor: textColorSettingInput.colorInput.text
             sliderItemLabelText: qsTr("元素圆角尺寸")
-            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
             x: regularFontSizeSetting.sliderBody.value * 2
             y: windowRadiusSetting.y + windowRadiusSetting.height + regularFontSizeSetting.sliderBody.value
@@ -434,15 +428,15 @@ Window {
         SliderItem {
             id: regularFontSizeSetting
             sliderItemRadius: elementRadiusSetting.sliderBody.value
-            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemFrom: 8
             sliderItemTo: 24
             sliderItemValue: themeConfig.value("regularFontSize", themeConfig.regularFontSize)
             sliderItemStepSize: 1
-            sliderItemColor: mediumColorSettingInput.textInput.text
-            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemColor: foreColorSettingInput.colorInput.text
+            sliderItemHandleColor: textColorSettingInput.colorInput.text
             sliderItemLabelText: qsTr("基准字体大小")
-            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
             x: regularFontSizeSetting.sliderBody.value * 2
             y: elementRadiusSetting.y + elementRadiusSetting.height + regularFontSizeSetting.sliderBody.value
@@ -452,15 +446,15 @@ Window {
         SliderItem {
             id: animationTimeSetting
             sliderItemRadius: elementRadiusSetting.sliderBody.value
-            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemFrom: 0
             sliderItemTo: 3000
             sliderItemValue: themeConfig.value("animationTime", themeConfig.animationTime)
             sliderItemStepSize: 50
-            sliderItemColor: mediumColorSettingInput.textInput.text
-            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemColor: foreColorSettingInput.colorInput.text
+            sliderItemHandleColor: textColorSettingInput.colorInput.text
             sliderItemLabelText: qsTr("动画过渡时间")
-            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
             x: regularFontSizeSetting.sliderBody.value * 2
             y: regularFontSizeSetting.y + regularFontSizeSetting.height + regularFontSizeSetting.sliderBody.value
@@ -473,40 +467,40 @@ Window {
             y: animationTimeSetting.y + animationTimeSetting.height + regularFontSizeSetting.sliderBody.value;
             width: parent.width - x * 2
             height: regularFontSizeSetting.sliderBody.value * 8
-            color: darkColorSettingInput.textInput.text
+            color: backColorSettingInput.colorInput.text
             Rectangle {
-                id: darkColorSettingArea
+                id: backColorSettingArea
                 anchors {
                     top: parent.top
                     left: parent.left
                 }
                 width: parent.width / 2
                 height: regularFontSizeSetting.sliderBody.value * 2
-                color: darkColorSettingInput.textInput.text
+                color: backColorSettingInput.colorInput.text
                 Text {
-                    id: darkColorSettingLabel
+                    id: backColorSettingLabel
                     anchors {
                         top: parent.top
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    text: qsTr("样式深色")
-                    color: textColorSettingInput.textInput.text
+                    text: qsTr("背景色")
+                    color: textColorSettingInput.colorInput.text
                     font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                TextInputItem {
-                    id: darkColorSettingInput
-                    textInputItemRadius: elementRadiusSetting.sliderBody.value
-                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-                    textInputItemText: themeConfig.value("darkColor", themeConfig.darkColor)
-                    textInputItemTextColor: lightColorSettingInput.textInput.text
-                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
-                    textInputItemPlaceholderText: qsTr("#xxxxxx")
-                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+                ColorInputItem {
+                    id: backColorSettingInput
+                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+                    colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+                    colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+                    colorInputItemText: themeConfig.value("backColor", themeConfig.backColor)
+                    colorInputItemTextColor: lightColorSettingInput.colorInput.text
+                    colorInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    colorInputItemPlaceholderText: qsTr("#xxxxxx")
+                    colorInputItemPlaceholderColor: textColorSettingInput.colorInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
@@ -516,38 +510,38 @@ Window {
                 }
             }
             Rectangle {
-                id: mediumColorSettingArea
+                id: foreColorSettingArea
                 anchors {
                     top: parent.top
                     right: parent.right
                 }
                 width: parent.width / 2
                 height: regularFontSizeSetting.sliderBody.value * 2
-                color: darkColorSettingInput.textInput.text
+                color: backColorSettingInput.colorInput.text
                 Text {
-                    id: mediumColorSettingLabel
+                    id: foreColorSettingLabel
                     anchors {
                         top: parent.top
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    text: qsTr("样式中色")
-                    color: textColorSettingInput.textInput.text
+                    text: qsTr("前景色")
+                    color: textColorSettingInput.colorInput.text
                     font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                TextInputItem {
-                    id: mediumColorSettingInput
-                    textInputItemRadius: elementRadiusSetting.sliderBody.value
-                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-                    textInputItemText: themeConfig.value("mediumColor", themeConfig.mediumColor)
-                    textInputItemTextColor: lightColorSettingInput.textInput.text
-                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
-                    textInputItemPlaceholderText: qsTr("#xxxxxx")
-                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+                ColorInputItem {
+                    id: foreColorSettingInput
+                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+                    colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+                    colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+                    colorInputItemText: themeConfig.value("foreColor", themeConfig.foreColor)
+                    colorInputItemTextColor: lightColorSettingInput.colorInput.text
+                    colorInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    colorInputItemPlaceholderText: qsTr("#xxxxxx")
+                    colorInputItemPlaceholderColor: textColorSettingInput.colorInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
@@ -559,10 +553,10 @@ Window {
             Rectangle {
                 id: brightColorSettingArea
                 anchors.left: parent.left
-                y: darkColorSettingArea.y + darkColorSettingArea.height + regularFontSizeSetting.sliderBody.value
+                y: backColorSettingArea.y + backColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
                 height: regularFontSizeSetting.sliderBody.value * 2
-                color: darkColorSettingInput.textInput.text
+                color: backColorSettingInput.colorInput.text
                 Text {
                     id: brightColorSettingLabel
                     anchors {
@@ -570,23 +564,23 @@ Window {
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    text: qsTr("样式主色")
-                    color: textColorSettingInput.textInput.text
+                    text: qsTr("主题色")
+                    color: textColorSettingInput.colorInput.text
                     font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                TextInputItem {
+                ColorInputItem {
                     id: brightColorSettingInput
-                    textInputItemRadius: elementRadiusSetting.sliderBody.value
-                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-                    textInputItemText: themeConfig.value("brightColor", themeConfig.brightColor)
-                    textInputItemTextColor: lightColorSettingInput.textInput.text
-                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
-                    textInputItemPlaceholderText: qsTr("#xxxxxx")
-                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+                    colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+                    colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+                    colorInputItemText: themeConfig.value("brightColor", themeConfig.brightColor)
+                    colorInputItemTextColor: lightColorSettingInput.colorInput.text
+                    colorInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    colorInputItemPlaceholderText: qsTr("#xxxxxx")
+                    colorInputItemPlaceholderColor: textColorSettingInput.colorInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
@@ -598,10 +592,10 @@ Window {
             Rectangle {
                 id: textColorSettingArea
                 anchors.right: parent.right
-                y: mediumColorSettingArea.y + mediumColorSettingArea.height + regularFontSizeSetting.sliderBody.value
+                y: foreColorSettingArea.y + foreColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
                 height: regularFontSizeSetting.sliderBody.value * 2
-                color: darkColorSettingInput.textInput.text
+                color: backColorSettingInput.colorInput.text
                 Text {
                     id: textColorSettingLabel
                     anchors {
@@ -609,23 +603,23 @@ Window {
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    text: qsTr("文本主色")
-                    color: textColorSettingInput.textInput.text
+                    text: qsTr("文本色")
+                    color: textColorSettingInput.colorInput.text
                     font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                TextInputItem {
+                ColorInputItem {
                     id: textColorSettingInput
-                    textInputItemRadius: elementRadiusSetting.sliderBody.value
-                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-                    textInputItemText: themeConfig.value("textColor", themeConfig.textColor)
-                    textInputItemTextColor: lightColorSettingInput.textInput.text
-                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
-                    textInputItemPlaceholderText: qsTr("#xxxxxx")
-                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+                    colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+                    colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+                    colorInputItemText: themeConfig.value("textColor", themeConfig.textColor)
+                    colorInputItemTextColor: lightColorSettingInput.colorInput.text
+                    colorInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    colorInputItemPlaceholderText: qsTr("#xxxxxx")
+                    colorInputItemPlaceholderColor: textColorSettingInput.colorInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
@@ -640,7 +634,7 @@ Window {
                 y: brightColorSettingArea.y + brightColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
                 height: regularFontSizeSetting.sliderBody.value * 2
-                color: darkColorSettingInput.textInput.text
+                color: backColorSettingInput.colorInput.text
                 Text {
                     id: lightColorSettingLabel
                     anchors {
@@ -648,23 +642,23 @@ Window {
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    text: qsTr("文本亮色")
-                    color: textColorSettingInput.textInput.text
+                    text: qsTr("高亮色")
+                    color: textColorSettingInput.colorInput.text
                     font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                TextInputItem {
+                ColorInputItem {
                     id: lightColorSettingInput
-                    textInputItemRadius: elementRadiusSetting.sliderBody.value
-                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-                    textInputItemText: themeConfig.value("lightColor", themeConfig.lightColor)
-                    textInputItemTextColor: lightColorSettingInput.textInput.text
-                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
-                    textInputItemPlaceholderText: qsTr("#xxxxxx")
-                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+                    colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+                    colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+                    colorInputItemText: themeConfig.value("lightColor", themeConfig.lightColor)
+                    colorInputItemTextColor: lightColorSettingInput.colorInput.text
+                    colorInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    colorInputItemPlaceholderText: qsTr("#xxxxxx")
+                    colorInputItemPlaceholderColor: textColorSettingInput.colorInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
@@ -679,7 +673,7 @@ Window {
                 y: textColorSettingArea.y + textColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
                 height: regularFontSizeSetting.sliderBody.value * 2
-                color: darkColorSettingInput.textInput.text
+                color: backColorSettingInput.colorInput.text
                 Text {
                     id: shadowColorSettingLabel
                     anchors {
@@ -687,23 +681,23 @@ Window {
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    text: qsTr("阴影主色")
-                    color: textColorSettingInput.textInput.text
+                    text: qsTr("阴影色")
+                    color: textColorSettingInput.colorInput.text
                     font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                TextInputItem {
+                ColorInputItem {
                     id: shadowColorSettingInput
-                    textInputItemRadius: elementRadiusSetting.sliderBody.value
-                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
-                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
-                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
-                    textInputItemText: themeConfig.value("shadowColor", themeConfig.shadowColor)
-                    textInputItemTextColor: lightColorSettingInput.textInput.text
-                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
-                    textInputItemPlaceholderText: qsTr("#xxxxxx")
-                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
+                    colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
+                    colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
+                    colorInputItemText: themeConfig.value("shadowColor", themeConfig.shadowColor)
+                    colorInputItemTextColor: lightColorSettingInput.colorInput.text
+                    colorInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    colorInputItemPlaceholderText: qsTr("#xxxxxx")
+                    colorInputItemPlaceholderColor: textColorSettingInput.colorInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
@@ -716,10 +710,10 @@ Window {
         ButtonItem {
             id: settingButton
             buttonItemRadius: elementRadiusSetting.sliderBody.value
-            buttonItemBackgroundColor: brightColorSettingInput.textInput.text
+            buttonItemBackgroundColor: brightColorSettingInput.colorInput.text
             buttonItemAnimationTime: animationTimeSetting.sliderBody.value
             buttonItemLabelText: qsTr("保存设置")
-            buttonItemLabelColor: lightColorSettingInput.textInput.text
+            buttonItemLabelColor: lightColorSettingInput.colorInput.text
             buttonItemLabelSize: {
                 return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5);
             }
@@ -728,12 +722,12 @@ Window {
                 themeConfig.setValue("elementRedius", elementRadiusSetting.sliderBody.value);
                 themeConfig.setValue("regularFontSize", regularFontSizeSetting.sliderBody.value);
                 themeConfig.setValue("animationTime", animationTimeSetting.sliderBody.value);
-                themeConfig.setValue("darkColor", darkColorSettingInput.textInput.text);
-                themeConfig.setValue("mediumColor", mediumColorSettingInput.textInput.text);
-                themeConfig.setValue("brightColor", brightColorSettingInput.textInput.text);
-                themeConfig.setValue("lightColor", lightColorSettingInput.textInput.text);
-                themeConfig.setValue("textColor", textColorSettingInput.textInput.text);
-                themeConfig.setValue("shadowColor", shadowColorSettingInput.textInput.text);
+                themeConfig.setValue("backColor", backColorSettingInput.colorInput.text);
+                themeConfig.setValue("foreColor", foreColorSettingInput.colorInput.text);
+                themeConfig.setValue("brightColor", brightColorSettingInput.colorInput.text);
+                themeConfig.setValue("lightColor", lightColorSettingInput.colorInput.text);
+                themeConfig.setValue("textColor", textColorSettingInput.colorInput.text);
+                themeConfig.setValue("shadowColor", shadowColorSettingInput.colorInput.text);
                 themeConfig.sync();
             }
             x: regularFontSizeSetting.sliderBody.value * 2
@@ -754,7 +748,7 @@ Window {
         height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: windowRadiusSetting.sliderBody.value
         bottomRightRadius: windowRadiusSetting.sliderBody.value
-        color: darkColorSettingInput.textInput.text
+        color: backColorSettingInput.colorInput.text
         LinkItem {
             id: qrCodeLoginLeftLink
             x: regularFontSizeSetting.sliderBody.value * 2
@@ -762,7 +756,7 @@ Window {
             width: parent.width / 2 - x
             height: regularFontSizeSetting.sliderBody.value
             labelText: qsTr("账密登录")
-            labelColor: brightColorSettingInput.textInput.text
+            labelColor: brightColorSettingInput.colorInput.text
             labelSize: regularFontSizeSetting.sliderBody.value
             animationTime: animationTimeSetting.sliderBody.value
             function linkItemClick() {
@@ -779,7 +773,7 @@ Window {
             width: signLeftLink.width
             height: regularFontSizeSetting.sliderBody.value
             labelText: qsTr("注册账户")
-            labelColor: brightColorSettingInput.textInput.text
+            labelColor: brightColorSettingInput.colorInput.text
             labelSize: regularFontSizeSetting.sliderBody.value
             animationTime: animationTimeSetting.sliderBody.value
             function linkItemClick() {
@@ -802,7 +796,7 @@ Window {
         height: parent.height - y - rootBack.anchors.margins
         bottomLeftRadius: windowRadiusSetting.sliderBody.value
         bottomRightRadius: windowRadiusSetting.sliderBody.value
-        color: darkColorSettingInput.textInput.text
+        color: backColorSettingInput.colorInput.text
         LinkItem {
             id: signLeftLink
             x: regularFontSizeSetting.sliderBody.value * 2
@@ -810,7 +804,7 @@ Window {
             width: parent.width / 2 - x
             height: regularFontSizeSetting.sliderBody.value
             labelText: qsTr("账密登录")
-            labelColor: brightColorSettingInput.textInput.text
+            labelColor: brightColorSettingInput.colorInput.text
             labelSize: regularFontSizeSetting.sliderBody.value
             animationTime: animationTimeSetting.sliderBody.value
             function linkItemClick() {
@@ -827,7 +821,7 @@ Window {
             width: signLeftLink.width
             height: regularFontSizeSetting.sliderBody.value
             labelText: qsTr("扫码登录")
-            labelColor: brightColorSettingInput.textInput.text
+            labelColor: brightColorSettingInput.colorInput.text
             labelSize: regularFontSizeSetting.sliderBody.value
             animationTime: animationTimeSetting.sliderBody.value
             function linkItemClick() {
@@ -857,12 +851,12 @@ Window {
             themeConfig.setValue("animationTime", themeConfig.animationTime);
             res = true;
         }
-        if (themeConfig.value("darkColor", "NULL") === "NULL") {
-            themeConfig.setValue("darkColor", themeConfig.darkColor);
+        if (themeConfig.value("backColor", "NULL") === "NULL") {
+            themeConfig.setValue("backColor", themeConfig.backColor);
             res = true;
         }
-        if (themeConfig.value("mediumColor", "NULL") === "NULL") {
-            themeConfig.setValue("mediumColor", themeConfig.mediumColor);
+        if (themeConfig.value("foreColor", "NULL") === "NULL") {
+            themeConfig.setValue("foreColor", themeConfig.foreColor);
             res = true;
         }
         if (themeConfig.value("brightColor", "NULL") === "NULL") {
@@ -891,12 +885,13 @@ Window {
     Settings {
         id: themeConfig
         category: "themeProfile"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + root.configDirName + "/themeProfile.conf"
         property int windowRadius: 24
         property int elementRedius: 8
         property int regularFontSize: 16
         property int animationTime: 100
-        property string darkColor: "#222831"
-        property string mediumColor: "#393e46"
+        property string backColor: "#222831"
+        property string foreColor: "#393e46"
         property string brightColor: "#00adb5"
         property string lightColor: "#cbedde"
         property string textColor: "#687286"

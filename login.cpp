@@ -23,6 +23,9 @@ int main(int argc, char *argv[])
 
     app.setOrganizationName("keyChat");
     QQmlApplicationEngine engine;
+
+    engine.rootContext()->setContextProperty("appDirPath", QCoreApplication::applicationDirPath());
+
     const QUrl url(QStringLiteral("qrc:/login.qml"));
     QObject::connect(
         &engine,
