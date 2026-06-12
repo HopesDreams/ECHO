@@ -4,10 +4,12 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import com.tcpclient
 
+import "qrc:/"
+
 Window {
     id: root
-    width: regularFontSizeSetting.value * 24
-    height: regularFontSizeSetting.value * 32
+    width: regularFontSizeSetting.sliderBody.value * 24
+    height: regularFontSizeSetting.sliderBody.value * 32
     visible: true
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
@@ -16,7 +18,7 @@ Window {
         id: client
 
         onConnected: {
-            srcTestValue.text = "连接成功";
+            srcTestValue.text = qsTr("连接成功");
         }
 
         onDisconnected: {
@@ -26,15 +28,15 @@ Window {
         }
 
         onErrorOccurred: (error)=> {
-            srcTestValue.text = "连接异常";
+            srcTestValue.text = qsTr("连接异常");
         }
     }
 
     DropShadow {
         anchors.fill: rootBack
-        radius: regularFontSizeSetting.value / 4 * 3
-        samples: regularFontSizeSetting.value
-        color: shadowColorSettingInput.text
+        radius: regularFontSizeSetting.sliderBody.value / 4 * 3
+        samples: regularFontSizeSetting.sliderBody.value
+        color: shadowColorSettingInput.textInput.text
         source: rootBack
     }
 
@@ -42,10 +44,10 @@ Window {
         id: rootBack
         anchors {
             fill: parent
-            margins: regularFontSizeSetting.value / 2
+            margins: regularFontSizeSetting.sliderBody.value / 2
         }
-        radius: windowRadiusSetting.value / 2
-        color: darkColorSettingInput.text
+        radius: windowRadiusSetting.sliderBody.value / 2
+        color: darkColorSettingInput.textInput.text
         MouseArea {
             anchors.fill: parent
             onPressed: (mouse) => {
@@ -58,24 +60,24 @@ Window {
                 top: parent.top
                 left: parent.left
             }
-            width: windowRadiusSetting.value > regularFontSizeSetting.value * 3 ? windowRadiusSetting.value : regularFontSizeSetting.value * 3
+            width: windowRadiusSetting.sliderBody.value > regularFontSizeSetting.sliderBody.value * 3 ? windowRadiusSetting.sliderBody.value : regularFontSizeSetting.sliderBody.value * 3
             height: width
-            radius: elementRadiusSetting.value
-            topLeftRadius: windowRadiusSetting.value
-            color: darkColorSettingInput.text
+            radius: elementRadiusSetting.sliderBody.value
+            topLeftRadius: windowRadiusSetting.sliderBody.value
+            color: darkColorSettingInput.textInput.text
             ColorAnimation {
                 id: settingParallelAnimation
                 target: setting
                 property: "color"
-                to: brightColorSettingInput.text
-                duration: animationTimeSetting.value
+                to: brightColorSettingInput.textInput.text
+                duration: animationTimeSetting.sliderBody.value
             }
             ColorAnimation {
                 id: settingParallelAnimationReverse
                 target: setting
                 property: "color"
-                to: darkColorSettingInput.text
-                duration: animationTimeSetting.value
+                to: darkColorSettingInput.textInput.text
+                duration: animationTimeSetting.sliderBody.value
             }
             Text {
                 id: settingLabel
@@ -86,25 +88,25 @@ Window {
                 }
                 width: parent.width + this.font.pixelSize / 4
                 text: loginArea.visible ? qsTr("") : qsTr("󰮲")
-                color: textColorSettingInput.text
+                color: textColorSettingInput.textInput.text
                 font.bold: true
                 font.family: themeConfig.value("nerdFont")
                 font.pixelSize: {
-                    return Math.floor(windowRadiusSetting.value / 3 > regularFontSizeSetting.value * 2 ? windowRadiusSetting.value / 3 : regularFontSizeSetting.value * 2);
+                    return Math.floor(windowRadiusSetting.sliderBody.value / 3 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 3 : regularFontSizeSetting.sliderBody.value * 2);
                 }
                 ColorAnimation {
                     id: settingLabelParallelAnimation
                     target: settingLabel
                     property: "color"
-                    to: lightColorSettingInput.text
-                    duration: animationTimeSetting.value
+                    to: lightColorSettingInput.textInput.text
+                    duration: animationTimeSetting.sliderBody.value
                 }
                 ColorAnimation {
                     id: settingLabelParallelAnimationReverse
                     target: settingLabel
                     property: "color"
-                    to: textColorSettingInput.text
-                    duration: animationTimeSetting.value
+                    to: textColorSettingInput.textInput.text
+                    duration: animationTimeSetting.sliderBody.value
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -126,8 +128,14 @@ Window {
                     settingLabelParallelAnimationReverse.start();
                 }
                 onClicked: {
+                    if (loginArea.visible) {
+                        settingArea.visible = true;
+                    } else {
+                        settingArea.visible = false;
+                        qrCodeLoginArea.visible = false;
+                        signArea.visible = false;
+                    }
                     loginArea.visible = (!loginArea.visible);
-                    settingArea.visible = (!loginArea.visible);
                 }
             }
         }
@@ -138,24 +146,24 @@ Window {
                 top: parent.top
                 right: parent.right
             }
-            width: windowRadiusSetting.value > regularFontSizeSetting.value * 3 ? windowRadiusSetting.value : regularFontSizeSetting.value * 3
+            width: windowRadiusSetting.sliderBody.value > regularFontSizeSetting.sliderBody.value * 3 ? windowRadiusSetting.sliderBody.value : regularFontSizeSetting.sliderBody.value * 3
             height: width
-            radius: elementRadiusSetting.value
-            topRightRadius: windowRadiusSetting.value
-            color: darkColorSettingInput.text
+            radius: elementRadiusSetting.sliderBody.value
+            topRightRadius: windowRadiusSetting.sliderBody.value
+            color: darkColorSettingInput.textInput.text
             ColorAnimation {
                 id: exitParallelAnimation
                 target: exit
                 property: "color"
-                to: brightColorSettingInput.text
-                duration: animationTimeSetting.value
+                to: brightColorSettingInput.textInput.text
+                duration: animationTimeSetting.sliderBody.value
             }
             ColorAnimation {
                 id: exitParallelAnimationReverse
                 target: exit
                 property: "color"
-                to: darkColorSettingInput.text
-                duration: animationTimeSetting.value
+                to: darkColorSettingInput.textInput.text
+                duration: animationTimeSetting.sliderBody.value
             }
             Text {
                 id: exitLabel
@@ -168,24 +176,24 @@ Window {
                     return parent.width;
                 }
                 text: qsTr("")
-                color: textColorSettingInput.text
+                color: textColorSettingInput.textInput.text
                 font.bold: true
                 font.pixelSize: {
-                    return Math.floor(windowRadiusSetting.value / 2 > regularFontSizeSetting.value * 2 ? windowRadiusSetting.value / 2 : regularFontSizeSetting.value * 2);
+                    return Math.floor(windowRadiusSetting.sliderBody.value / 2 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 2 : regularFontSizeSetting.sliderBody.value * 2);
                 }
                 ColorAnimation {
                     id: exitLabelParallelAnimation
                     target: exitLabel
                     property: "color"
-                    to: lightColorSettingInput.text
-                    duration: animationTimeSetting.value
+                    to: lightColorSettingInput.textInput.text
+                    duration: animationTimeSetting.sliderBody.value
                 }
                 ColorAnimation {
                     id: exitLabelParallelAnimationReverse
                     target: exitLabel
                     property: "color"
-                    to: textColorSettingInput.text
-                    duration: animationTimeSetting.value
+                    to: textColorSettingInput.textInput.text
+                    duration: animationTimeSetting.sliderBody.value
                 }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -221,116 +229,58 @@ Window {
         }
         y: rootBack.height / 3
         height: parent.height - y - rootBack.anchors.margins
-        bottomLeftRadius: windowRadiusSetting.value
-        bottomRightRadius: windowRadiusSetting.value
-        color: darkColorSettingInput.text
-        Rectangle {
-            id: srcBorder
-            x: regularFontSizeSetting.value * 2
+        bottomLeftRadius: windowRadiusSetting.sliderBody.value
+        bottomRightRadius: windowRadiusSetting.sliderBody.value
+        color: darkColorSettingInput.textInput.text
+        TextInputItem {
+            id: srcInput
+            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+            textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+            textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+            textInputItemTextColor: lightColorSettingInput.textInput.text
+            textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+            textInputItemPlaceholderText: qsTr("于此键入服务地址")
+            textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+            x: regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: srcInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Rectangle {
-                id: srcArea
-                anchors{
-                    fill: parent
-                    margins: 1
-                }
-                radius: elementRadiusSetting.value
-                color: mediumColorSettingInput.text
-                TextInput {
-                    id: srcInput
-                    anchors.fill: parent
-                    leftPadding: regularFontSizeSetting.value / 2
-                    rightPadding: regularFontSizeSetting.value / 2
-                    clip: true
-                    color: lightColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
-                    verticalAlignment: Text.AlignVCenter
-                    Text {
-                        id: srcInputPlaceholder
-                        anchors.fill: parent
-                        leftPadding: regularFontSizeSetting.value / 2
-                        rightPadding: regularFontSizeSetting.value / 2
-                        text: qsTr("于此键入服务地址")
-                        color: textColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        visible: srcInput.length === 0 && !srcInput.activeFocus
-                    }
-                }
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
         Rectangle {
             id: srcTestArea
-            x: regularFontSizeSetting.value * 2
-            y: srcBorder.y + srcBorder.height + regularFontSizeSetting.value / 2
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: srcInput.y + srcInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value / 2 * 3
-            color: darkColorSettingInput.text
-            Rectangle {
+            height: regularFontSizeSetting.sliderBody.value / 2 * 3
+            color: darkColorSettingInput.textInput.text
+            ButtonItem {
                 id: srcTestButton
+                buttonItemRadius: elementRadiusSetting.sliderBody.value
+                buttonItemBackgroundColor: brightColorSettingInput.textInput.text
+                buttonItemAnimationTime: animationTimeSetting.sliderBody.value
+                buttonItemLabelText: qsTr("测试连接")
+                buttonItemLabelColor: lightColorSettingInput.textInput.text
+                buttonItemLabelSize: {
+                    return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 3);
+                }
+                function buttonItemClick() {
+                    if (srcInput.textInput.length === 0) srcInput.textInput.focus = true;
+                    else {
+                        client.disconnectFromHost();
+                        srcTestValue.text = qsTr("测试中");
+                        let srcHost = srcInput.textInput.text.substring(0, srcInput.textInput.text.indexOf(":"));
+                        let srcPort = srcInput.textInput.text.substring(srcInput.textInput.text.indexOf(":") + 1, srcInput.textInput.text.length);
+                        client.connectToHost(srcHost, srcPort);
+                    }
+                }
+                x: regularFontSizeSetting.sliderBody.value * 2
+                y: loginPasswordInput.y + loginPasswordInput.height + regularFontSizeSetting.sliderBody.value
                 anchors {
                     top: parent.top
                     left: parent.left
                     bottom: parent.bottom
                 }
-                width: {
-                    return regularFontSizeSetting.value * 5;
-                }
-                radius: {
-                    return elementRadiusSetting.value;
-                }
-                color: brightColorSettingInput.text
-                opacity: .7
-                NumberAnimation {
-                    id: srcTestButtonParallelAnimation
-                    target: srcTestButton
-                    property: "opacity"
-                    to: 1
-                    duration: animationTimeSetting.value
-                }
-                NumberAnimation {
-                    id: srcTestButtonParallelAnimationReverse
-                    target: srcTestButton
-                    property: "opacity"
-                    to: .7
-                    duration: animationTimeSetting.value
-                }
-                Text {
-                    id: srcTestButtonLabel
-                    anchors.centerIn: parent
-                    text: qsTr("测试连接")
-                    color: lightColorSettingInput.text
-                    font.bold: true
-                    font.pixelSize: {
-                        return Math.floor(regularFontSizeSetting.value / 4 * 3);
-                    }
-                }
-                MouseArea {
-                    id: srcTestButtonMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onEntered: {
-                        srcTestButtonParallelAnimationReverse.stop();
-                        srcTestButtonParallelAnimation.start();
-                    }
-                    onExited: {
-                        srcTestButtonParallelAnimation.stop();
-                        srcTestButtonParallelAnimationReverse.start();
-                    }
-                    onClicked: {
-                        if (srcInput.length === 0) srcInput.focus = true;
-                        else {
-                            client.disconnectFromHost();
-                            srcTestValue.text = "测试中";
-                            let srcHost = srcInput.text.substring(0, srcInput.text.indexOf(":"));
-                            let srcPort = srcInput.text.substring(srcInput.text.indexOf(":") + 1, srcInput.text.length);
-                            client.connectToHost(srcHost, srcPort);
-                        }
-                    }
-                }
+                width: regularFontSizeSetting.sliderBody.value * 5
             }
             Text {
                 id: srcTestValue
@@ -340,228 +290,98 @@ Window {
                     bottom: parent.bottom
                 }
                 text: qsTr("尚未测试")
-                color: lightColorSettingInput.text
+                color: lightColorSettingInput.textInput.text
                 font.pixelSize: {
-                    return Math.floor(regularFontSizeSetting.value / 4 * 3);
+                    return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 3);
                 }
                 verticalAlignment: Text.AlignVCenter
             }
         }
-        Rectangle {
-            id: loginUserBorder
-            x: regularFontSizeSetting.value * 2
-            y: srcTestArea.y + srcTestArea.height + regularFontSizeSetting.value * 2
+        TextInputItem {
+            id: loginUserInput
+            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+            textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+            textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+            textInputItemTextColor: lightColorSettingInput.textInput.text
+            textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+            textInputItemPlaceholderText: qsTr("于此键入账户")
+            textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: srcTestArea.y + srcTestArea.height + regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: loginUserInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Rectangle {
-                id: loginUser
-                anchors{
-                    fill: parent
-                    margins: 1
-                }
-                radius: elementRadiusSetting.value
-                color: mediumColorSettingInput.text
-                TextInput {
-                    id: loginUserInput
-                    anchors.fill: parent
-                    leftPadding: regularFontSizeSetting.value / 2
-                    rightPadding: regularFontSizeSetting.value / 2
-                    clip: true
-                    color: lightColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
-                    verticalAlignment: Text.AlignVCenter
-                    Text {
-                        id: loginUserInputPlaceholder
-                        anchors.fill: parent
-                        leftPadding: regularFontSizeSetting.value / 2
-                        rightPadding: regularFontSizeSetting.value / 2
-                        text: qsTr("于此键入账户")
-                        color: textColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        visible: loginUserInput.length === 0 && !loginUserInput.activeFocus
-                    }
-                }
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
-        Rectangle {
-            id: loginPasswordBorder
-            x: regularFontSizeSetting.value * 2
-            y: loginUserBorder.y + loginUserBorder.height + regularFontSizeSetting.value / 2
+        TextInputItem {
+            id: loginPasswordInput
+            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+            textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+            textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+            textInputItemTextColor: lightColorSettingInput.textInput.text
+            textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+            textInputItemPlaceholderText: qsTr("于此键入密码")
+            textInputItemPlaceholderColor: textColorSettingInput.textInput.text
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: loginUserInput.y + loginUserInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: loginPasswordInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Rectangle {
-                id: loginPassword
-                anchors {
-                    fill: parent
-                    margins: 1
-                }
-                radius: elementRadiusSetting.value
-                color: mediumColorSettingInput.text
-                TextInput {
-                    id: loginPasswordInput
-                    anchors.fill: parent
-                    leftPadding: regularFontSizeSetting.value / 2
-                    rightPadding: regularFontSizeSetting.value / 2
-                    clip: true
-                    echoMode: TextInput.Password
-                    color: lightColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
-                    verticalAlignment: Text.AlignVCenter
-                    Text {
-                        id: loginPasswordInputPlaceholder
-                        anchors.fill: parent
-                        leftPadding: regularFontSizeSetting.value / 2
-                        rightPadding: regularFontSizeSetting.value / 2
-                        text: qsTr("于此键入密码")
-                        color: textColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        visible: loginPasswordInput.length === 0 && !loginPasswordInput.activeFocus
-                    }
-                }
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
-        Rectangle {
+        ButtonItem {
             id: loginButton
-            x: regularFontSizeSetting.value * 2
-            y: loginPasswordBorder.y + loginPasswordBorder.height + regularFontSizeSetting.value * 1
-            width: parent.width - x * 2
-            height: regularFontSizeSetting.value / 2 * 5
-            radius: elementRadiusSetting.value
-            color: brightColorSettingInput.text
-            opacity: .7
-            NumberAnimation {
-                id: loginButtonParallelAnimation
-                target: loginButton
-                property: "opacity"
-                to: 1
-                duration: animationTimeSetting.value
+            buttonItemRadius: elementRadiusSetting.sliderBody.value
+            buttonItemBackgroundColor: brightColorSettingInput.textInput.text
+            buttonItemAnimationTime: animationTimeSetting.sliderBody.value
+            buttonItemLabelText: qsTr("登录")
+            buttonItemLabelColor: lightColorSettingInput.textInput.text
+            buttonItemLabelSize: {
+                return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5);
             }
-            NumberAnimation {
-                id: loginButtonParallelAnimationReverse
-                target: loginButton
-                property: "opacity"
-                to: .7
-                duration: animationTimeSetting.value
-            }
-            Text {
-                id: loginButtonLabel
-                anchors.centerIn: parent
-                text: qsTr("登录")
-                color: lightColorSettingInput.text
-                font.bold: true
-                font.pixelSize: {
-                    return Math.floor(regularFontSizeSetting.value / 4 * 5);
-                }
-            }
-            MouseArea {
-                id: loginButtonMouseArea
-                anchors.fill: parent
-                hoverEnabled: true
-                onEntered: {
-                    loginButtonParallelAnimationReverse.stop();
-                    loginButtonParallelAnimation.start();
-                }
-                onExited: {
-                    loginButtonParallelAnimation.stop();
-                    loginButtonParallelAnimationReverse.start();
-                }
-                onClicked: {
-                    if (srcInput.length === 0) srcInput.focus = true;
-                    else if (loginUserInput.length === 0) loginUserInput.focus = true;
-                    else if (loginPasswordInput.length === 0) loginPasswordInput.focus = true;
+            function buttonItemClick() {
+                if (!srcInput.textInput.focus && !loginUserInput.textInput.focus && !loginPasswordInput.textInput.focus)
+                    if (srcInput.textInput.length === 0) srcInput.textInput.focus = true;
+                    else if (loginUserInput.textInput.length === 0) loginUserInput.textInput.focus = true;
+                    else if (loginPasswordInput.textInput.length === 0) loginPasswordInput.textInput.focus = true;
                     else {
                     }
-                }
             }
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: loginPasswordInput.y + loginPasswordInput.height + regularFontSizeSetting.sliderBody.value
+            width: parent.width - x * 2
+            height: regularFontSizeSetting.sliderBody.value / 2 * 5
         }
-        Text {
+        LinkItem {
             id: leftLink
-            x: regularFontSizeSetting.value * 2
-            y: loginButton.y + loginButton.height + regularFontSizeSetting.value * 2
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: loginButton.y + loginButton.height + regularFontSizeSetting.sliderBody.value * 2
             width: parent.width / 2 - x
-            height: regularFontSizeSetting.value
-            text: qsTr("扫码登录")
-            color: brightColorSettingInput.text
-            font.pixelSize: regularFontSizeSetting.value
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            opacity: .7
-            NumberAnimation {
-                id: leftLinkParallelAnimation
-                target: leftLink
-                property: "opacity"
-                to: 1
-                duration: animationTimeSetting.value
-            }
-            NumberAnimation {
-                id: leftLinkParallelAnimationReverse
-                target: leftLink
-                property: "opacity"
-                to: .7
-                duration: animationTimeSetting.value
-            }
-            MouseArea {
-                id: leftLinkMouseArea
-                anchors.fill: parent
-                hoverEnabled: true
-                onEntered: {
-                    leftLinkParallelAnimationReverse.stop();
-                    leftLinkParallelAnimation.start();
-                }
-                onExited: {
-                    leftLinkParallelAnimation.stop();
-                    leftLinkParallelAnimationReverse.start();
-                }
-                onClicked: {
-                }
+            height: regularFontSizeSetting.sliderBody.value
+            labelText: qsTr("扫码登录")
+            labelColor: brightColorSettingInput.textInput.text
+            labelSize: regularFontSizeSetting.sliderBody.value
+            animationTime: animationTimeSetting.sliderBody.value
+            function linkItemClick() {
+                qrCodeLoginArea.visible = true;
+                loginArea.visible = false;
+                settingArea.visible = false;
+                signArea.visible = false;
             }
         }
-        Text {
+        LinkItem {
             id: rightLink
             x: parent.width / 2
-            y: loginButton.y + loginButton.height + regularFontSizeSetting.value * 2
-            width: x - leftLink.x
-            height: regularFontSizeSetting.value
-            text: qsTr("注册账户")
-            color: brightColorSettingInput.text
-            font.pixelSize: regularFontSizeSetting.value
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            opacity: .7
-            NumberAnimation {
-                id: rightLinkParallelAnimation
-                target: rightLink
-                property: "opacity"
-                to: 1
-                duration: animationTimeSetting.value
-            }
-            NumberAnimation {
-                id: rightLinkParallelAnimationReverse
-                target: rightLink
-                property: "opacity"
-                to: .7
-                duration: animationTimeSetting.value
-            }
-            MouseArea {
-                id: rightLinkMouseArea
-                anchors.fill: parent
-                hoverEnabled: true
-                onEntered: {
-                    rightLinkParallelAnimationReverse.stop();
-                    rightLinkParallelAnimation.start();
-                }
-                onExited: {
-                    rightLinkParallelAnimation.stop();
-                    rightLinkParallelAnimationReverse.start();
-                }
-                onClicked: {
-                }
+            y: loginButton.y + loginButton.height + regularFontSizeSetting.sliderBody.value * 2
+            width: signLeftLink.width
+            height: regularFontSizeSetting.sliderBody.value
+            labelText: qsTr("注册账户")
+            labelColor: brightColorSettingInput.textInput.text
+            labelSize: regularFontSizeSetting.sliderBody.value
+            animationTime: animationTimeSetting.sliderBody.value
+            function linkItemClick() {
+                signArea.visible = true;
+                loginArea.visible = false;
+                settingArea.visible = false;
+                qrCodeLoginArea.visible = false;
             }
         }
     }
@@ -575,261 +395,85 @@ Window {
         }
         y: setting.height * 3 / 2
         height: parent.height - y - rootBack.anchors.margins
-        bottomLeftRadius: windowRadiusSetting.value
-        bottomRightRadius: windowRadiusSetting.value
-        color: darkColorSettingInput.text
-        Rectangle {
-            id: windowRadiusSettingArea
-            x: regularFontSizeSetting.value * 2
+        bottomLeftRadius: windowRadiusSetting.sliderBody.value
+        bottomRightRadius: windowRadiusSetting.sliderBody.value
+        color: darkColorSettingInput.textInput.text
+        SliderItem {
+            id: windowRadiusSetting
+            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemTo: 64
+            sliderItemValue: themeConfig.value("windowRadius", themeConfig.windowRadius)
+            sliderItemStepSize: 1
+            sliderItemColor: mediumColorSettingInput.textInput.text
+            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemLabelText: qsTr("窗口圆角尺寸")
+            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            x: regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: srcInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Slider {
-                id: windowRadiusSetting
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                }
-                height: parent.height / 2
-                to: 64
-                value: themeConfig.value("windowRadius")
-                stepSize: 1
-                background: null
-                Rectangle {
-                    y: parent.height / 3
-                    width: parent.width
-                    height: parent.height / 3
-                    radius: elementRadiusSetting.value / (regularFontSizeSetting.value / 2)
-                    color: mediumColorSettingInput.text
-                }
-                handle: null
-                Rectangle {
-                    x: (parent.width - width) / parent.to * parent.value
-                    width: regularFontSizeSetting.value
-                    height: regularFontSizeSetting.value
-                    radius: elementRadiusSetting.value / 2
-                    color: textColorSettingInput.text
-                }
-            }
-            Text {
-                id: windowRadiusSettingLabel
-                anchors {
-                    top: windowRadiusSetting.bottom
-                    left: parent.left
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: qsTr("窗口圆角尺寸")
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
-            Text {
-                id: windowRadiusSettingValue
-                anchors {
-                    top: windowRadiusSetting.bottom
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: windowRadiusSetting.value
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
-        Rectangle {
-            id: elementRadiusSettingArea
-            x: regularFontSizeSetting.value * 2
-            y: windowRadiusSettingArea.y + windowRadiusSettingArea.height + regularFontSizeSetting.value
+        SliderItem {
+            id: elementRadiusSetting
+            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemTo: windowRadiusSetting.sliderBody.value / 2
+            sliderItemValue: themeConfig.value("elementRedius", themeConfig.elementRedius)
+            sliderItemStepSize: 1
+            sliderItemColor: mediumColorSettingInput.textInput.text
+            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemLabelText: qsTr("元素圆角尺寸")
+            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: windowRadiusSetting.y + windowRadiusSetting.height + regularFontSizeSetting.sliderBody.value
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: srcInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Slider {
-                id: elementRadiusSetting
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                }
-                height: parent.height / 2
-                to: windowRadiusSetting.value / 2
-                value: themeConfig.value("elementRedius")
-                stepSize: 1
-                background: null
-                Rectangle {
-                    y: parent.height / 3
-                    width: parent.width
-                    height: parent.height / 3
-                    radius: elementRadiusSetting.value / (regularFontSizeSetting.value / 2)
-                    color: mediumColorSettingInput.text
-                }
-                handle: null
-                Rectangle {
-                    x: (parent.width - width) / parent.to * parent.value
-                    width: regularFontSizeSetting.value
-                    height: regularFontSizeSetting.value
-                    radius: elementRadiusSetting.value / 2
-                    color: textColorSettingInput.text
-                }
-            }
-            Text {
-                id: elementRadiusSettingLabel
-                anchors {
-                    top: elementRadiusSetting.bottom
-                    left: parent.left
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: qsTr("元素圆角尺寸")
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
-            Text {
-                id: elementRadiusSettingValue
-                anchors {
-                    top: elementRadiusSetting.bottom
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: elementRadiusSetting.value
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
-        Rectangle {
-            id: regularFontSizeSettingArea
-            x: regularFontSizeSetting.value * 2
-            y: elementRadiusSettingArea.y + elementRadiusSettingArea.height + regularFontSizeSetting.value
+        SliderItem {
+            id: regularFontSizeSetting
+            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemFrom: 8
+            sliderItemTo: 24
+            sliderItemValue: themeConfig.value("regularFontSize", themeConfig.regularFontSize)
+            sliderItemStepSize: 1
+            sliderItemColor: mediumColorSettingInput.textInput.text
+            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemLabelText: qsTr("基准字体大小")
+            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: elementRadiusSetting.y + elementRadiusSetting.height + regularFontSizeSetting.sliderBody.value
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: srcInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Slider {
-                id: regularFontSizeSetting
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                }
-                height: parent.height / 2
-                from: 8
-                to: 24
-                value: themeConfig.value("regularFontSize")
-                stepSize: 1
-                background: null
-                Rectangle {
-                    y: parent.height / 3
-                    width: parent.width
-                    height: parent.height / 3
-                    radius: elementRadiusSetting.value / (regularFontSizeSetting.value / 2)
-                    color: mediumColorSettingInput.text
-                }
-                handle: null
-                Rectangle {
-                    x: (parent.width - width) / parent.to * parent.value
-                    width: regularFontSizeSetting.value
-                    height: regularFontSizeSetting.value
-                    radius: elementRadiusSetting.value / 2
-                    color: textColorSettingInput.text
-                }
-            }
-            Text {
-                id: regularFontSizeSettingLabel
-                anchors {
-                    top: regularFontSizeSetting.bottom
-                    left: parent.left
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: qsTr("基准字体大小")
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
-            Text {
-                id: regularFontSizeSettingValue
-                anchors {
-                    top: regularFontSizeSetting.bottom
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: regularFontSizeSetting.value
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
-        Rectangle {
-            id: animationTimeSettingArea
-            x: regularFontSizeSetting.value * 2
-            y: regularFontSizeSettingArea.y + regularFontSizeSettingArea.height + regularFontSizeSetting.value
+        SliderItem {
+            id: animationTimeSetting
+            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemBackgroundColor: darkColorSettingInput.textInput.text
+            sliderItemFrom: 0
+            sliderItemTo: 3000
+            sliderItemValue: themeConfig.value("animationTime", themeConfig.animationTime)
+            sliderItemStepSize: 50
+            sliderItemColor: mediumColorSettingInput.textInput.text
+            sliderItemHandleColor: textColorSettingInput.textInput.text
+            sliderItemLabelText: qsTr("动画过渡时间")
+            sliderItemLabelColor: textColorSettingInput.textInput.text
+            sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: regularFontSizeSetting.y + regularFontSizeSetting.height + regularFontSizeSetting.sliderBody.value
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 2
-            radius: elementRadiusSetting.value
-            color: srcInput.activeFocus ? brightColorSettingInput.text : darkColorSettingInput.text
-            Slider {
-                id: animationTimeSetting
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                }
-                height: parent.height / 2
-                from: 0
-                to: 3000
-                value: themeConfig.value("animationTime")
-                stepSize: 50
-                background: null
-                Rectangle {
-                    y: parent.height / 3
-                    width: parent.width
-                    height: parent.height / 3
-                    radius: elementRadiusSetting.value / (regularFontSizeSetting.value / 2)
-                    color: mediumColorSettingInput.text
-                }
-                handle: null
-                Rectangle {
-                    x: (parent.width - width) / parent.to * parent.value
-                    width: regularFontSizeSetting.value
-                    height: regularFontSizeSetting.value
-                    radius: elementRadiusSetting.value / 2
-                    color: textColorSettingInput.text
-                }
-            }
-            Text {
-                id: animationTimeSettingLabel
-                anchors {
-                    top: animationTimeSetting.bottom
-                    left: parent.left
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: qsTr("动画过渡时间")
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
-            Text {
-                id: animationTimeSettingValue
-                anchors {
-                    top: animationTimeSetting.bottom
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                height: parent.height / 2
-                text: animationTimeSetting.value
-                color: textColorSettingInput.text
-                font.pixelSize: regularFontSizeSetting.value
-            }
+            height: regularFontSizeSetting.sliderBody.value * 2
         }
         Rectangle {
             id: colorSettingArea
-            x: regularFontSizeSetting.value * 2
-            y: animationTimeSettingArea.y + animationTimeSettingArea.height + regularFontSizeSetting.value;
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: animationTimeSetting.y + animationTimeSetting.height + regularFontSizeSetting.sliderBody.value;
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value * 8
-            color: darkColorSettingInput.text
+            height: regularFontSizeSetting.sliderBody.value * 8
+            color: darkColorSettingInput.textInput.text
             Rectangle {
                 id: darkColorSettingArea
                 anchors {
@@ -837,8 +481,8 @@ Window {
                     left: parent.left
                 }
                 width: parent.width / 2
-                height: regularFontSizeSetting.value * 2
-                color: darkColorSettingInput.text
+                height: regularFontSizeSetting.sliderBody.value * 2
+                color: darkColorSettingInput.textInput.text
                 Text {
                     id: darkColorSettingLabel
                     anchors {
@@ -847,31 +491,28 @@ Window {
                     }
                     width: parent.width / 2
                     text: qsTr("样式深色")
-                    color: textColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
+                    color: textColorSettingInput.textInput.text
+                    font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Rectangle {
-                    id: darkColorSettingInputArea
+                TextInputItem {
+                    id: darkColorSettingInput
+                    textInputItemRadius: elementRadiusSetting.sliderBody.value
+                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+                    textInputItemText: themeConfig.value("darkColor", themeConfig.darkColor)
+                    textInputItemTextColor: lightColorSettingInput.textInput.text
+                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    textInputItemPlaceholderText: qsTr("#xxxxxx")
+                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    radius: elementRadiusSetting.value / 2
-                    color: mediumColorSettingInput.text
-                    TextInput {
-                        id: darkColorSettingInput
-                        anchors.fill: parent
-                        text: themeConfig.value("darkColor")
-                        clip: true
-                        color: lightColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
             }
             Rectangle {
@@ -881,8 +522,8 @@ Window {
                     right: parent.right
                 }
                 width: parent.width / 2
-                height: regularFontSizeSetting.value * 2
-                color: darkColorSettingInput.text
+                height: regularFontSizeSetting.sliderBody.value * 2
+                color: darkColorSettingInput.textInput.text
                 Text {
                     id: mediumColorSettingLabel
                     anchors {
@@ -891,40 +532,37 @@ Window {
                     }
                     width: parent.width / 2
                     text: qsTr("样式中色")
-                    color: textColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
+                    color: textColorSettingInput.textInput.text
+                    font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Rectangle {
-                    id: mediumColorSettingInputArea
+                TextInputItem {
+                    id: mediumColorSettingInput
+                    textInputItemRadius: elementRadiusSetting.sliderBody.value
+                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+                    textInputItemText: themeConfig.value("mediumColor", themeConfig.mediumColor)
+                    textInputItemTextColor: lightColorSettingInput.textInput.text
+                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    textInputItemPlaceholderText: qsTr("#xxxxxx")
+                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    radius: elementRadiusSetting.value / 2
-                    color: mediumColorSettingInput.text
-                    TextInput {
-                        id: mediumColorSettingInput
-                        anchors.fill: parent
-                        text: themeConfig.value("mediumColor")
-                        clip: true
-                        color: lightColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
             }
             Rectangle {
                 id: brightColorSettingArea
                 anchors.left: parent.left
-                y: darkColorSettingArea.y + darkColorSettingArea.height + regularFontSizeSetting.value
+                y: darkColorSettingArea.y + darkColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
-                height: regularFontSizeSetting.value * 2
-                color: darkColorSettingInput.text
+                height: regularFontSizeSetting.sliderBody.value * 2
+                color: darkColorSettingInput.textInput.text
                 Text {
                     id: brightColorSettingLabel
                     anchors {
@@ -933,43 +571,37 @@ Window {
                     }
                     width: parent.width / 2
                     text: qsTr("样式主色")
-                    color: textColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
+                    color: textColorSettingInput.textInput.text
+                    font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Rectangle {
-                    id: brightColorSettingInputArea
-                    anchors {
-                        right: parent.right
-                    }
+                TextInputItem {
+                    id: brightColorSettingInput
+                    textInputItemRadius: elementRadiusSetting.sliderBody.value
+                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+                    textInputItemText: themeConfig.value("brightColor", themeConfig.brightColor)
+                    textInputItemTextColor: lightColorSettingInput.textInput.text
+                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    textInputItemPlaceholderText: qsTr("#xxxxxx")
+                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    radius: elementRadiusSetting.value / 2
-                    color: mediumColorSettingInput.text
-                    TextInput {
-                        id: brightColorSettingInput
-                        anchors.fill: parent
-                        text: themeConfig.value("brightColor")
-                        clip: true
-                        color: lightColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
             }
             Rectangle {
                 id: textColorSettingArea
                 anchors.right: parent.right
-                y: mediumColorSettingArea.y + mediumColorSettingArea.height + regularFontSizeSetting.value
+                y: mediumColorSettingArea.y + mediumColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
-                height: regularFontSizeSetting.value * 2
-                color: darkColorSettingInput.text
+                height: regularFontSizeSetting.sliderBody.value * 2
+                color: darkColorSettingInput.textInput.text
                 Text {
                     id: textColorSettingLabel
                     anchors {
@@ -978,43 +610,37 @@ Window {
                     }
                     width: parent.width / 2
                     text: qsTr("文本主色")
-                    color: textColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
+                    color: textColorSettingInput.textInput.text
+                    font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Rectangle {
-                    id: textColorSettingInputArea
-                    anchors {
-                        right: parent.right
-                    }
+                TextInputItem {
+                    id: textColorSettingInput
+                    textInputItemRadius: elementRadiusSetting.sliderBody.value
+                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+                    textInputItemText: themeConfig.value("textColor", themeConfig.textColor)
+                    textInputItemTextColor: lightColorSettingInput.textInput.text
+                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    textInputItemPlaceholderText: qsTr("#xxxxxx")
+                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    radius: elementRadiusSetting.value / 2
-                    color: mediumColorSettingInput.text
-                    TextInput {
-                        id: textColorSettingInput
-                        anchors.fill: parent
-                        text: themeConfig.value("textColor")
-                        clip: true
-                        color: lightColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
             }
             Rectangle {
                 id: lightColorSettingArea
                 anchors.left: parent.left
-                y: brightColorSettingArea.y + brightColorSettingArea.height + regularFontSizeSetting.value
+                y: brightColorSettingArea.y + brightColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
-                height: regularFontSizeSetting.value * 2
-                color: darkColorSettingInput.text
+                height: regularFontSizeSetting.sliderBody.value * 2
+                color: darkColorSettingInput.textInput.text
                 Text {
                     id: lightColorSettingLabel
                     anchors {
@@ -1023,40 +649,37 @@ Window {
                     }
                     width: parent.width / 2
                     text: qsTr("文本亮色")
-                    color: textColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
+                    color: textColorSettingInput.textInput.text
+                    font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Rectangle {
-                    id: lightColorSettingInputArea
+                TextInputItem {
+                    id: lightColorSettingInput
+                    textInputItemRadius: elementRadiusSetting.sliderBody.value
+                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+                    textInputItemText: themeConfig.value("lightColor", themeConfig.lightColor)
+                    textInputItemTextColor: lightColorSettingInput.textInput.text
+                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    textInputItemPlaceholderText: qsTr("#xxxxxx")
+                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    radius: elementRadiusSetting.value / 2
-                    color: mediumColorSettingInput.text
-                    TextInput {
-                        id: lightColorSettingInput
-                        anchors.fill: parent
-                        text: themeConfig.value("lightColor")
-                        clip: true
-                        color: lightColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
             }
             Rectangle {
                 id: shadowColorSettingArea
                 anchors.right: parent.right
-                y: textColorSettingArea.y + textColorSettingArea.height + regularFontSizeSetting.value
+                y: textColorSettingArea.y + textColorSettingArea.height + regularFontSizeSetting.sliderBody.value
                 width: parent.width / 2
-                height: regularFontSizeSetting.value * 2
-                color: darkColorSettingInput.text
+                height: regularFontSizeSetting.sliderBody.value * 2
+                color: darkColorSettingInput.textInput.text
                 Text {
                     id: shadowColorSettingLabel
                     anchors {
@@ -1065,91 +688,153 @@ Window {
                     }
                     width: parent.width / 2
                     text: qsTr("阴影主色")
-                    color: textColorSettingInput.text
-                    font.pixelSize: regularFontSizeSetting.value
+                    color: textColorSettingInput.textInput.text
+                    font.pixelSize: regularFontSizeSetting.sliderBody.value
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Rectangle {
-                    id: shadowColorSettingInputArea
+                TextInputItem {
+                    id: shadowColorSettingInput
+                    textInputItemRadius: elementRadiusSetting.sliderBody.value
+                    textInputItemFocusBorderColor: brightColorSettingInput.textInput.text
+                    textInputItemDefaultBorderColor: darkColorSettingInput.textInput.text
+                    textInputItemBackgroundColor: mediumColorSettingInput.textInput.text
+                    textInputItemText: themeConfig.value("shadowColor", themeConfig.shadowColor)
+                    textInputItemTextColor: lightColorSettingInput.textInput.text
+                    textInputItemTextSize: regularFontSizeSetting.sliderBody.value
+                    textInputItemPlaceholderText: qsTr("#xxxxxx")
+                    textInputItemPlaceholderColor: textColorSettingInput.textInput.text
                     anchors {
                         top: parent.top
                         right: parent.right
                         bottom: parent.bottom
                     }
                     width: parent.width / 2
-                    radius: elementRadiusSetting.value / 2
-                    color: mediumColorSettingInput.text
-                    TextInput {
-                        id: shadowColorSettingInput
-                        anchors.fill: parent
-                        text: themeConfig.value("shadowColor")
-                        clip: true
-                        color: lightColorSettingInput.text
-                        font.pixelSize: regularFontSizeSetting.value
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
             }
         }
-        Rectangle {
+        ButtonItem {
             id: settingButton
-            x: regularFontSizeSetting.value * 2
-            y: colorSettingArea.y + colorSettingArea.height + regularFontSizeSetting.value
+            buttonItemRadius: elementRadiusSetting.sliderBody.value
+            buttonItemBackgroundColor: brightColorSettingInput.textInput.text
+            buttonItemAnimationTime: animationTimeSetting.sliderBody.value
+            buttonItemLabelText: qsTr("保存设置")
+            buttonItemLabelColor: lightColorSettingInput.textInput.text
+            buttonItemLabelSize: {
+                return Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5);
+            }
+            function buttonItemClick() {
+                themeConfig.setValue("windowRadius", windowRadiusSetting.sliderBody.value);
+                themeConfig.setValue("elementRedius", elementRadiusSetting.sliderBody.value);
+                themeConfig.setValue("regularFontSize", regularFontSizeSetting.sliderBody.value);
+                themeConfig.setValue("animationTime", animationTimeSetting.sliderBody.value);
+                themeConfig.setValue("darkColor", darkColorSettingInput.textInput.text);
+                themeConfig.setValue("mediumColor", mediumColorSettingInput.textInput.text);
+                themeConfig.setValue("brightColor", brightColorSettingInput.textInput.text);
+                themeConfig.setValue("lightColor", lightColorSettingInput.textInput.text);
+                themeConfig.setValue("textColor", textColorSettingInput.textInput.text);
+                themeConfig.setValue("shadowColor", shadowColorSettingInput.textInput.text);
+                themeConfig.sync();
+            }
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: colorSettingArea.y + colorSettingArea.height + regularFontSizeSetting.sliderBody.value
             width: parent.width - x * 2
-            height: regularFontSizeSetting.value / 2 * 5
-            radius: elementRadiusSetting.value
-            color: brightColorSettingInput.text
-            opacity: .7
-            NumberAnimation {
-                id: settingButtonParallelAnimation
-                target: settingButton
-                property: "opacity"
-                to: 1
-                duration: animationTimeSetting.value
+            height: regularFontSizeSetting.sliderBody.value / 2 * 5
+        }
+    }
+
+    Rectangle {
+        id: qrCodeLoginArea
+        visible: false
+        anchors {
+            left: rootBack.left
+            right: rootBack.right
+        }
+        y: rootBack.height / 3
+        height: parent.height - y - rootBack.anchors.margins
+        bottomLeftRadius: windowRadiusSetting.sliderBody.value
+        bottomRightRadius: windowRadiusSetting.sliderBody.value
+        color: darkColorSettingInput.textInput.text
+        LinkItem {
+            id: qrCodeLoginLeftLink
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: regularFontSizeSetting.sliderBody.value * 2
+            width: parent.width / 2 - x
+            height: regularFontSizeSetting.sliderBody.value
+            labelText: qsTr("账密登录")
+            labelColor: brightColorSettingInput.textInput.text
+            labelSize: regularFontSizeSetting.sliderBody.value
+            animationTime: animationTimeSetting.sliderBody.value
+            function linkItemClick() {
+                loginArea.visible = true;
+                settingArea.visible = false;
+                qrCodeLoginArea.visible = false;
+                signArea.visible = false;
             }
-            NumberAnimation {
-                id: settingButtonParallelAnimationReverse
-                target: settingButton
-                property: "opacity"
-                to: .7
-                duration: animationTimeSetting.value
+        }
+        LinkItem {
+            id: qrCodeLoginRightLink
+            x: parent.width / 2
+            y: regularFontSizeSetting.sliderBody.value * 2
+            width: signLeftLink.width
+            height: regularFontSizeSetting.sliderBody.value
+            labelText: qsTr("注册账户")
+            labelColor: brightColorSettingInput.textInput.text
+            labelSize: regularFontSizeSetting.sliderBody.value
+            animationTime: animationTimeSetting.sliderBody.value
+            function linkItemClick() {
+                signArea.visible = true;
+                loginArea.visible = false;
+                settingArea.visible = false;
+                qrCodeLoginArea.visible = false;
             }
-            Text {
-                id: settingButtonLabel
-                anchors.centerIn: parent
-                text: qsTr("保存设置")
-                color: lightColorSettingInput.text
-                font.pixelSize: {
-                    return Math.floor(regularFontSizeSetting.value / 4 * 5);
-                }
+        }
+    }
+
+    Rectangle {
+        id: signArea
+        visible: false
+        anchors {
+            left: rootBack.left
+            right: rootBack.right
+        }
+        y: rootBack.height / 3
+        height: parent.height - y - rootBack.anchors.margins
+        bottomLeftRadius: windowRadiusSetting.sliderBody.value
+        bottomRightRadius: windowRadiusSetting.sliderBody.value
+        color: darkColorSettingInput.textInput.text
+        LinkItem {
+            id: signLeftLink
+            x: regularFontSizeSetting.sliderBody.value * 2
+            y: regularFontSizeSetting.sliderBody.value * 2
+            width: parent.width / 2 - x
+            height: regularFontSizeSetting.sliderBody.value
+            labelText: qsTr("账密登录")
+            labelColor: brightColorSettingInput.textInput.text
+            labelSize: regularFontSizeSetting.sliderBody.value
+            animationTime: animationTimeSetting.sliderBody.value
+            function linkItemClick() {
+                loginArea.visible = true;
+                settingArea.visible = false;
+                qrCodeLoginArea.visible = false;
+                signArea.visible = false;
             }
-            MouseArea {
-                id: settingButtonMouseArea
-                anchors.fill: parent
-                hoverEnabled: true
-                onEntered: {
-                    settingButtonParallelAnimationReverse.stop();
-                    settingButtonParallelAnimation.start();
-                }
-                onExited: {
-                    settingButtonParallelAnimation.stop();
-                    settingButtonParallelAnimationReverse.start();
-                }
-                onClicked: {
-                    themeConfig.setValue("windowRadius", windowRadiusSetting.value);
-                    themeConfig.setValue("elementRedius", elementRadiusSetting.value);
-                    themeConfig.setValue("regularFontSize", regularFontSizeSetting.value);
-                    themeConfig.setValue("animationTime", animationTimeSetting.value);
-                    themeConfig.setValue("darkColor", darkColorSettingInput.text);
-                    themeConfig.setValue("mediumColor", mediumColorSettingInput.text);
-                    themeConfig.setValue("brightColor", brightColorSettingInput.text);
-                    themeConfig.setValue("lightColor", lightColorSettingInput.text);
-                    themeConfig.setValue("textColor", textColorSettingInput.text);
-                    themeConfig.setValue("shadowColor", shadowColorSettingInput.text);
-                    themeConfig.sync();
-                }
+        }
+        LinkItem {
+            id: signRightLink
+            x: parent.width / 2
+            y: regularFontSizeSetting.sliderBody.value * 2
+            width: signLeftLink.width
+            height: regularFontSizeSetting.sliderBody.value
+            labelText: qsTr("扫码登录")
+            labelColor: brightColorSettingInput.textInput.text
+            labelSize: regularFontSizeSetting.sliderBody.value
+            animationTime: animationTimeSetting.sliderBody.value
+            function linkItemClick() {
+                qrCodeLoginArea.visible = true;
+                loginArea.visible = false;
+                settingArea.visible = false;
+                signArea.visible = false;
             }
         }
     }

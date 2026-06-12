@@ -1,6 +1,10 @@
 <RCC>
     <qresource prefix="/">
         <file>login.qml</file>
+        <file>ButtonItem.qml</file>
+        <file>LinkItem.qml</file>
+        <file>TextInputItem.qml</file>
+        <file>SliderItem.qml</file>
     </qresource>
     <qresource prefix="/fonts">
         <file>fonts/0xProtoNerdFont-Regular.ttf</file>
