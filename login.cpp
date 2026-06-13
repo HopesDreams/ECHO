@@ -21,7 +21,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterType<TcpClient>("com.tcpclient", 1, 0, "TcpClient");
 
-    app.setOrganizationName("keyChat");
+    app.setOrganizationName("ECHO");
     QQmlApplicationEngine engine;
 
     engine.rootContext()->setContextProperty("appDirPath", QCoreApplication::applicationDirPath());

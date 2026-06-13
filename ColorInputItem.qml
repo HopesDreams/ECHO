@@ -45,16 +45,20 @@ Rectangle {
             }
         }
     }
-    ColorDialog {
-        id: colorInputDialog
-        modality: Qt.WindowModal
-        selectedColor: colorInputItemText
-        onAccepted: colorInput.text = colorInputDialog.selectedColor
-    }
     MouseArea {
         id: colorInputMouseArea
         anchors.fill: colorInputItem
-        onClicked: colorInputDialog.open();
+        onClicked: {
+            let colorDialog = Qt.createComponent("ColorDialogWindowItem.qml");
+            if (colorDialog.status === Component.Ready) {
+                let window = colorDialog.createObject(null);
+                window.selectedColor = colorInput.text;
+                window.returnColor.connect(function(returnColorString) {
+                    colorInput.text = returnColorString;
+                })
+                window.visible = true;
+            }
+        }
     }
     property TextInput colorInput: colorInput
 }

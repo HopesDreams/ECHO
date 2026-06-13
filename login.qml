@@ -5,13 +5,8 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import com.tcpclient
 
-import "qrc:/"
-
 Window {
     id: root
-
-    property string configDirName: "/config"
-
     width: regularFontSizeSetting.sliderBody.value * 24
     height: regularFontSizeSetting.sliderBody.value * 32
     visible: true
@@ -64,8 +59,8 @@ Window {
                 top: parent.top
                 left: parent.left
             }
-            width: windowRadiusSetting.sliderBody.value > regularFontSizeSetting.sliderBody.value * 3 ? windowRadiusSetting.sliderBody.value : regularFontSizeSetting.sliderBody.value * 3
-            height: width
+            width: settingLabel.font.pixelSize * 3
+            height: settingLabel.font.pixelSize * 2
             radius: elementRadiusSetting.sliderBody.value
             topLeftRadius: windowRadiusSetting.sliderBody.value
             color: backColorSettingInput.colorInput.text
@@ -95,7 +90,7 @@ Window {
                 color: textColorSettingInput.colorInput.text
                 font.bold: true
                 font.family: themeConfig.value("nerdFont", themeConfig.nerdFont)
-                font.pixelSize: Math.floor(windowRadiusSetting.sliderBody.value / 3 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 3 : regularFontSizeSetting.sliderBody.value * 2)
+                font.pixelSize: regularFontSizeSetting.sliderBody.value * 3 / 2
                 ColorAnimation {
                     id: settingLabelParallelAnimation
                     target: settingLabel
@@ -148,8 +143,8 @@ Window {
                 top: parent.top
                 right: parent.right
             }
-            width: windowRadiusSetting.sliderBody.value > regularFontSizeSetting.sliderBody.value * 3 ? windowRadiusSetting.sliderBody.value : regularFontSizeSetting.sliderBody.value * 3
-            height: width
+            width: exitLabel.font.pixelSize * 3
+            height: exitLabel.font.pixelSize * 2
             radius: elementRadiusSetting.sliderBody.value
             topRightRadius: windowRadiusSetting.sliderBody.value
             color: backColorSettingInput.colorInput.text
@@ -180,7 +175,7 @@ Window {
                 text: qsTr("")
                 color: textColorSettingInput.colorInput.text
                 font.bold: true
-                font.pixelSize: Math.floor(windowRadiusSetting.sliderBody.value / 2 > regularFontSizeSetting.sliderBody.value * 2 ? windowRadiusSetting.sliderBody.value / 2 : regularFontSizeSetting.sliderBody.value * 2)
+                font.pixelSize: regularFontSizeSetting.sliderBody.value * 3 / 2
                 ColorAnimation {
                     id: exitLabelParallelAnimation
                     target: exitLabel
@@ -214,9 +209,7 @@ Window {
                     exitParallelAnimationReverse.start();
                     exitLabelParallelAnimationReverse.start();
                 }
-                onClicked: {
-                    Qt.quit();
-                }
+                onClicked: Qt.quit()
             }
         }
     }
@@ -396,7 +389,7 @@ Window {
             id: windowRadiusSetting
             sliderItemRadius: elementRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
-            sliderItemTo: 56
+            sliderItemTo: regularFontSizeSetting.sliderBody.value * 3
             sliderItemValue: themeConfig.value("windowRadius", themeConfig.windowRadius)
             sliderItemStepSize: 1
             sliderItemColor: foreColorSettingInput.colorInput.text
@@ -412,8 +405,8 @@ Window {
             id: elementRadiusSetting
             sliderItemRadius: elementRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
-            sliderItemTo: windowRadiusSetting.sliderBody.value / 2
-            sliderItemValue: themeConfig.value("elementRedius", themeConfig.elementRedius)
+            sliderItemTo: regularFontSizeSetting.sliderBody.value * 4
+            sliderItemValue: themeConfig.value("elementRadius", themeConfig.elementRadius)
             sliderItemStepSize: 1
             sliderItemColor: foreColorSettingInput.colorInput.text
             sliderItemHandleColor: textColorSettingInput.colorInput.text
@@ -719,7 +712,7 @@ Window {
             }
             function buttonItemClick() {
                 themeConfig.setValue("windowRadius", windowRadiusSetting.sliderBody.value);
-                themeConfig.setValue("elementRedius", elementRadiusSetting.sliderBody.value);
+                themeConfig.setValue("elementRadius", elementRadiusSetting.sliderBody.value);
                 themeConfig.setValue("regularFontSize", regularFontSizeSetting.sliderBody.value);
                 themeConfig.setValue("animationTime", animationTimeSetting.sliderBody.value);
                 themeConfig.setValue("backColor", backColorSettingInput.colorInput.text);
@@ -833,61 +826,12 @@ Window {
         }
     }
 
-    Component.onCompleted: {
-        let res = false;
-        if (themeConfig.value("windowRadius", "NULL") === "NULL") {
-            themeConfig.setValue("windowRadius", themeConfig.windowRadius);
-            res = true;
-        }
-        if (themeConfig.value("elementRedius", "NULL") === "NULL") {
-            themeConfig.setValue("elementRedius", themeConfig.elementRedius);
-            res = true;
-        }
-        if (themeConfig.value("regularFontSize", "NULL") === "NULL") {
-            themeConfig.setValue("regularFontSize", themeConfig.regularFontSize);
-            res = true;
-        }
-        if (themeConfig.value("animationTime", "NULL") === "NULL") {
-            themeConfig.setValue("animationTime", themeConfig.animationTime);
-            res = true;
-        }
-        if (themeConfig.value("backColor", "NULL") === "NULL") {
-            themeConfig.setValue("backColor", themeConfig.backColor);
-            res = true;
-        }
-        if (themeConfig.value("foreColor", "NULL") === "NULL") {
-            themeConfig.setValue("foreColor", themeConfig.foreColor);
-            res = true;
-        }
-        if (themeConfig.value("brightColor", "NULL") === "NULL") {
-            themeConfig.setValue("brightColor", themeConfig.brightColor);
-            res = true;
-        }
-        if (themeConfig.value("lightColor", "NULL") === "NULL") {
-            themeConfig.setValue("lightColor", themeConfig.lightColor);
-            res = true;
-        }
-        if (themeConfig.value("textColor", "NULL") === "NULL") {
-            themeConfig.setValue("textColor", themeConfig.textColor);
-            res = true;
-        }
-        if (themeConfig.value("shadowColor", "NULL") === "NULL") {
-            themeConfig.setValue("shadowColor", themeConfig.shadowColor);
-            res = true;
-        }
-        if (themeConfig.value("nerdFont", "NULL") === "NULL") {
-            themeConfig.setValue("nerdFont", themeConfig.nerdFont);
-            res = true;
-        }
-        themeConfig.sync();
-    }
-
     Settings {
         id: themeConfig
-        category: "themeProfile"
-        location: "file:///" + appDirPath.replace(/\\/g, "/") + root.configDirName + "/themeProfile.conf"
+        category: "themeConfig"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/themeConfig.conf"
         property int windowRadius: 24
-        property int elementRedius: 8
+        property int elementRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
         property string backColor: "#222831"
@@ -897,5 +841,16 @@ Window {
         property string textColor: "#687286"
         property string shadowColor: "#161821"
         property string nerdFont: "0xProto Nerd Font"
+    }
+
+    Component.onCompleted: {
+        let keys = ["windowRadius", "elementRadius", "regularFontSize", "animationTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
+        let res = false;
+        for (let key of keys)
+            if (themeConfig.value(key, "NULL") === "NULL") {
+                themeConfig.setValue(key, themeConfig[key]);
+                res = true;
+            }
+        if (res) themeConfig.sync();
     }
 }
