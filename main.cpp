@@ -4,7 +4,7 @@
 #include <QFontDatabase>
 #include <QQmlContext>
 
-#include "tcpclient.h"
+#include "TcpSocket.h"
 
 int main(int argc, char *argv[])
 {
@@ -19,14 +19,14 @@ int main(int argc, char *argv[])
     notoSansCJKJP.setFamily("Noto Sans CJK JP");
     app.setFont(notoSansCJKJP);
 
-    qmlRegisterType<TcpClient>("com.tcpclient", 1, 0, "TcpClient");
+    qmlRegisterType<TcpClient>("com.tcpsocket", 1, 0, "TcpSocket");
 
     app.setOrganizationName("ECHO");
     QQmlApplicationEngine engine;
 
     engine.rootContext()->setContextProperty("appDirPath", QCoreApplication::applicationDirPath());
 
-    const QUrl url(QStringLiteral("qrc:/login.qml"));
+    const QUrl url(QStringLiteral("qrc:/main.qml"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,

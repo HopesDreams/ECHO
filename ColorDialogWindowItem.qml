@@ -250,6 +250,7 @@ Window {
         property int elementRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
+        property int alterPauseTime: 1000
         property string backColor: "#222831"
         property string foreColor: "#393e46"
         property string brightColor: "#00adb5"
@@ -260,7 +261,7 @@ Window {
     }
 
     Component.onCompleted: {
-        let keys = ["windowRadius", "elementRadius", "regularFontSize", "animationTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
+        let keys = ["windowRadius", "elementRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
         let res = false;
         for (let key of keys)
             if (themeConfig.value(key, "NULL") === "NULL") {

@@ -1,4 +1,4 @@
-#include "tcpclient.h"
+#include "TcpSocket.h"
 
 TcpClient::TcpClient(QObject *parent)
     : QObject{parent}
@@ -32,7 +32,7 @@ void TcpClient::disconnectFromHost()
 
 void TcpClient::sendMessage(const QString &message)
 {
-    sendData(message.toUtf8());
+    sendData(message.toUtf8() + "\n");
 }
 
 void TcpClient::sendData(const QByteArray &data)

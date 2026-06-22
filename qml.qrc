@@ -1,12 +1,14 @@
 <RCC>
     <qresource prefix="/">
-        <file>login.qml</file>
+        <file>main.qml</file>
         <file>ButtonItem.qml</file>
         <file>LinkItem.qml</file>
         <file>TextInputItem.qml</file>
         <file>SliderItem.qml</file>
         <file>ColorInputItem.qml</file>
         <file>ColorDialogWindowItem.qml</file>
+        <file>Alter.qml</file>
+        <file>emailVerify.qml</file>
     </qresource>
     <qresource prefix="/fonts">
         <file>fonts/0xProtoNerdFont-Regular.ttf</file>

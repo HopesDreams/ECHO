@@ -13,7 +13,7 @@ find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Quick Network)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network)
 
 set(PROJECT_SOURCES
-    login.cpp
+    main.cpp
         qml.qrc
 )
 
@@ -21,7 +21,7 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(ECHO
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
-        tcpclient.h tcpclient.cpp
+        TcpSocket.h TcpSocket.cpp
 
 
 

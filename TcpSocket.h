@@ -1,5 +1,5 @@
-#ifndef TCPCLIENT_H
-#define TCPCLIENT_H
+#ifndef TCPSOCKET_H
+#define TCPSOCKET_H
 
 #include <QObject>
 #include <QTcpSocket>
@@ -43,4 +43,4 @@ private:
     QString m_lastError;
 };
 
-#endif // TCPCLIENT_H
+#endif // TCPSOCKET_H
