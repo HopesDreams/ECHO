@@ -1,4 +1,6 @@
 import QtQuick
+import "qrc:/dialogWindowItem"
+import "qrc:/pages"
 
 Rectangle {
     id: alter

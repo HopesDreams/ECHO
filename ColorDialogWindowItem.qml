@@ -1,6 +1,8 @@
 import QtCore
 import QtQuick
 import Qt5Compat.GraphicalEffects
+import "qrc:/components"
+import "qrc:/pages"
 
 Window {
     id: colorDialogWindowItem
@@ -42,7 +44,7 @@ Window {
             }
             width: exitLabel.font.pixelSize * 3
             height: exitLabel.font.pixelSize * 2
-            radius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+            radius: themeConfig.value("componentRadius", themeConfig.componentRadius)
             topRightRadius: themeConfig.value("windowRadius", themeConfig.windowRadius)
             color: themeConfig.value("backColor", themeConfig.backColor)
             ColorAnimation {
@@ -170,7 +172,7 @@ Window {
 
     SliderItem {
         id: redColorSetting
-        sliderItemRadius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+        sliderItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
         sliderItemBackgroundColor: themeConfig.value("backColor", themeConfig.backColor)
         sliderItemFrom: 0
         sliderItemTo: 255
@@ -205,7 +207,7 @@ Window {
 
     TextInputItem {
         id: colorInput
-        textInputItemRadius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+        textInputItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
         textInputItemFocusBorderColor: themeConfig.value("brightColor", themeConfig.brightColor)
         textInputItemDefaultBorderColor: themeConfig.value("backColor", themeConfig.backColor)
         textInputItemBackgroundColor: themeConfig.value("foreColor", themeConfig.foreColor)
@@ -247,7 +249,7 @@ Window {
         category: "themeConfig"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/themeConfig.conf"
         property int windowRadius: 24
-        property int elementRadius: 8
+        property int componentRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
         property int alterPauseTime: 1000
@@ -261,7 +263,7 @@ Window {
     }
 
     Component.onCompleted: {
-        let keys = ["windowRadius", "elementRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
+        let keys = ["windowRadius", "componentRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
         let res = false;
         for (let key of keys)
             if (themeConfig.value(key, "NULL") === "NULL") {

@@ -5,6 +5,7 @@
 #include <QQmlContext>
 
 #include "TcpSocket.h"
+#include "SHA256.h"
 
 int main(int argc, char *argv[])
 {
@@ -20,13 +21,14 @@ int main(int argc, char *argv[])
     app.setFont(notoSansCJKJP);
 
     qmlRegisterType<TcpClient>("com.tcpsocket", 1, 0, "TcpSocket");
+    qmlRegisterType<SHA256>("com.sha256", 1, 0, "SHA256");
 
     app.setOrganizationName("ECHO");
     QQmlApplicationEngine engine;
 
     engine.rootContext()->setContextProperty("appDirPath", QCoreApplication::applicationDirPath());
 
-    const QUrl url(QStringLiteral("qrc:/main.qml"));
+    const QUrl url(QStringLiteral("qrc:/pages/main.qml"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,

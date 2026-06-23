@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Controls
+import "qrc:/dialogWindowItem"
+import "qrc:/pages"
 
 Rectangle {
     id: sliderItem

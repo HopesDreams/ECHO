@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Dialogs
+import "qrc:/dialogWindowItem"
+import "qrc:/pages"
 
 Rectangle {
     id: colorInputItem
@@ -49,15 +51,12 @@ Rectangle {
         id: colorInputMouseArea
         anchors.fill: colorInputItem
         onClicked: {
-            let colorDialog = Qt.createComponent("ColorDialogWindowItem.qml");
-            if (colorDialog.status === Component.Ready) {
-                let window = colorDialog.createObject(null);
-                window.selectedColor = colorInput.text;
-                window.returnColor.connect(function(returnColorString) {
-                    colorInput.text = returnColorString;
-                })
-                window.visible = true;
-            }
+            let colorDialog = Qt.createComponent("/components/ColorDialogWindowItem.qml").createObject(null);
+            colorDialog.selectedColor = colorInput.text;
+            colorDialog.returnColor.connect(function(returnColorString) {
+                colorInput.text = returnColorString;
+            })
+            colorDialog.visible = true;
         }
     }
     property TextInput colorInput: colorInput

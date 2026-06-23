@@ -1,17 +1,21 @@
 <RCC>
-    <qresource prefix="/">
-        <file>main.qml</file>
-        <file>ButtonItem.qml</file>
-        <file>LinkItem.qml</file>
-        <file>TextInputItem.qml</file>
-        <file>SliderItem.qml</file>
-        <file>ColorInputItem.qml</file>
-        <file>ColorDialogWindowItem.qml</file>
-        <file>Alter.qml</file>
-        <file>emailVerify.qml</file>
-    </qresource>
     <qresource prefix="/fonts">
         <file>fonts/0xProtoNerdFont-Regular.ttf</file>
         <file>fonts/NotoSansCJK-Regular.ttc</file>
+    </qresource>
+    <qresource prefix="/pages">
+        <file>main.qml</file>
+    </qresource>
+    <qresource prefix="/components">
+        <file>ButtonItem.qml</file>
+        <file>ColorInputItem.qml</file>
+        <file>Alter.qml</file>
+        <file>LinkItem.qml</file>
+        <file>SliderItem.qml</file>
+        <file>TextInputItem.qml</file>
+    </qresource>
+    <qresource prefix="/dialogWindowItem">
+        <file>ColorDialogWindowItem.qml</file>
+        <file>emailVerifyDialogWindowItem.qml</file>
     </qresource>
 </RCC>

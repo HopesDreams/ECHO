@@ -4,6 +4,9 @@ import QtQuick
 import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import com.tcpsocket
+import com.sha256
+import "qrc:/components"
+import "qrc:/dialogWindowItem"
 
 Window {
     id: root
@@ -43,7 +46,7 @@ Window {
             }
             width: settingLabel.font.pixelSize * 3
             height: settingLabel.font.pixelSize * 2
-            radius: elementRadiusSetting.sliderBody.value
+            radius: componentRadiusSetting.sliderBody.value
             topLeftRadius: windowRadiusSetting.sliderBody.value
             color: backColorSettingInput.colorInput.text
             ColorAnimation {
@@ -127,7 +130,7 @@ Window {
             }
             width: exitLabel.font.pixelSize * 3
             height: exitLabel.font.pixelSize * 2
-            radius: elementRadiusSetting.sliderBody.value
+            radius: componentRadiusSetting.sliderBody.value
             topRightRadius: windowRadiusSetting.sliderBody.value
             color: backColorSettingInput.colorInput.text
             ColorAnimation {
@@ -209,7 +212,7 @@ Window {
         color: backColorSettingInput.colorInput.text
         TextInputItem {
             id: srcInput
-            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
             textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -226,7 +229,7 @@ Window {
         }
         TextInputItem {
             id: loginUserInput
-            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
             textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -241,7 +244,7 @@ Window {
         }
         TextInputItem {
             id: loginPasswordInput
-            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
             textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -249,6 +252,7 @@ Window {
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此键入密码")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
+            textInput.echoMode: TextInput.Password
             x: regularFontSizeSetting.sliderBody.value * 2
             y: loginUserInput.y + loginUserInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -256,16 +260,16 @@ Window {
         }
         ButtonItem {
             id: loginButton
-            buttonItemRadius: elementRadiusSetting.sliderBody.value
+            buttonItemRadius: componentRadiusSetting.sliderBody.value
             buttonItemBackgroundColor: brightColorSettingInput.colorInput.text
             buttonItemAnimationTime: animationTimeSetting.sliderBody.value
             buttonItemLabelText: qsTr("登录")
             buttonItemLabelColor: lightColorSettingInput.colorInput.text
             buttonItemLabelSize: Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5)
             function buttonItemClick() {
-                let alterObject = Qt.createComponent("Alter.qml").createObject(root, {
+                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
                     alterLabelSize: regularFontSizeSetting.sliderBody.value,
-                    alterRadius: elementRadiusSetting.sliderBody.value,
+                    alterRadius: componentRadiusSetting.sliderBody.value,
                     alterBackgroundColor: foreColorSettingInput.colorInput.text,
                     alterAnimationTime: animationTimeSetting.sliderBody.value,
                     alterPauseTime: alterPauseTimeSetting.sliderBody.value,
@@ -341,7 +345,7 @@ Window {
         color: backColorSettingInput.colorInput.text
         SliderItem {
             id: windowRadiusSetting
-            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemTo: regularFontSizeSetting.sliderBody.value * 3
             sliderItemValue: themeConfig.value("windowRadius", themeConfig.windowRadius)
@@ -356,11 +360,11 @@ Window {
             height: regularFontSizeSetting.sliderBody.value * 2
         }
         SliderItem {
-            id: elementRadiusSetting
-            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            id: componentRadiusSetting
+            sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemTo: regularFontSizeSetting.sliderBody.value * 4
-            sliderItemValue: themeConfig.value("elementRadius", themeConfig.elementRadius)
+            sliderItemValue: themeConfig.value("componentRadius", themeConfig.componentRadius)
             sliderItemStepSize: 1
             sliderItemColor: foreColorSettingInput.colorInput.text
             sliderItemHandleColor: textColorSettingInput.colorInput.text
@@ -374,7 +378,7 @@ Window {
         }
         SliderItem {
             id: regularFontSizeSetting
-            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemFrom: 8
             sliderItemTo: 24
@@ -386,13 +390,13 @@ Window {
             sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
             x: regularFontSizeSetting.sliderBody.value * 2
-            y: elementRadiusSetting.y + elementRadiusSetting.height + regularFontSizeSetting.sliderBody.value / 2
+            y: componentRadiusSetting.y + componentRadiusSetting.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
             height: regularFontSizeSetting.sliderBody.value * 2
         }
         SliderItem {
             id: animationTimeSetting
-            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemFrom: 0
             sliderItemTo: 3000
@@ -410,7 +414,7 @@ Window {
         }
         SliderItem {
             id: alterPauseTimeSetting
-            sliderItemRadius: elementRadiusSetting.sliderBody.value
+            sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
             sliderItemFrom: 500
             sliderItemTo: 5000
@@ -457,7 +461,7 @@ Window {
                 }
                 ColorInputItem {
                     id: backColorSettingInput
-                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemRadius: componentRadiusSetting.sliderBody.value
                     colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
                     colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
                     colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -498,7 +502,7 @@ Window {
                 }
                 ColorInputItem {
                     id: foreColorSettingInput
-                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemRadius: componentRadiusSetting.sliderBody.value
                     colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
                     colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
                     colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -537,7 +541,7 @@ Window {
                 }
                 ColorInputItem {
                     id: brightColorSettingInput
-                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemRadius: componentRadiusSetting.sliderBody.value
                     colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
                     colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
                     colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -576,7 +580,7 @@ Window {
                 }
                 ColorInputItem {
                     id: textColorSettingInput
-                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemRadius: componentRadiusSetting.sliderBody.value
                     colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
                     colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
                     colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -615,7 +619,7 @@ Window {
                 }
                 ColorInputItem {
                     id: lightColorSettingInput
-                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemRadius: componentRadiusSetting.sliderBody.value
                     colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
                     colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
                     colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -654,7 +658,7 @@ Window {
                 }
                 ColorInputItem {
                     id: shadowColorSettingInput
-                    colorInputItemRadius: elementRadiusSetting.sliderBody.value
+                    colorInputItemRadius: componentRadiusSetting.sliderBody.value
                     colorInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
                     colorInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
                     colorInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -674,7 +678,7 @@ Window {
         }
         ButtonItem {
             id: settingButton
-            buttonItemRadius: elementRadiusSetting.sliderBody.value
+            buttonItemRadius: componentRadiusSetting.sliderBody.value
             buttonItemBackgroundColor: brightColorSettingInput.colorInput.text
             buttonItemAnimationTime: animationTimeSetting.sliderBody.value
             buttonItemLabelText: qsTr("保存设置")
@@ -684,7 +688,7 @@ Window {
             }
             function buttonItemClick() {
                 themeConfig.setValue("windowRadius", windowRadiusSetting.sliderBody.value);
-                themeConfig.setValue("elementRadius", elementRadiusSetting.sliderBody.value);
+                themeConfig.setValue("componentRadius", componentRadiusSetting.sliderBody.value);
                 themeConfig.setValue("regularFontSize", regularFontSizeSetting.sliderBody.value);
                 themeConfig.setValue("animationTime", animationTimeSetting.sliderBody.value);
                 themeConfig.setValue("alterPauseTime", alterPauseTimeSetting.sliderBody.value);
@@ -769,10 +773,10 @@ Window {
                 sendMessage("Connect test message.");
             }
             onDisconnected: {
-                let alterObject = Qt.createComponent("Alter.qml").createObject(root, {
+                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
                     alterLabelText: qsTr("链接断开"),
                     alterLabelSize: regularFontSizeSetting.sliderBody.value,
-                    alterRadius: elementRadiusSetting.sliderBody.value,
+                    alterRadius: componentRadiusSetting.sliderBody.value,
                     alterBackgroundColor: foreColorSettingInput.colorInput.text,
                     alterAnimationTime: animationTimeSetting.sliderBody.value,
                     alterPauseTime: alterPauseTimeSetting.sliderBody.value,
@@ -780,12 +784,36 @@ Window {
                 });
             }
             onMessageReceived: (message)=> {
+                if (message === "Connect test message.") {
+                    let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
+                       alterLabelText: qsTr("连接成功"),
+                       alterLabelSize: regularFontSizeSetting.sliderBody.value,
+                       alterRadius: componentRadiusSetting.sliderBody.value,
+                       alterBackgroundColor: foreColorSettingInput.colorInput.text,
+                       alterAnimationTime: animationTimeSetting.sliderBody.value,
+                       alterPauseTime: alterPauseTimeSetting.sliderBody.value,
+                       alterLabelColor: lightColorSettingInput.colorInput.text
+                    });
+                    sendMessage("Email verify.");
+                } else if (message === "true") {
+                    signArea.enabled = false;
+                    let emailVerifyDialogWindowItem = Qt.createComponent("/dialogWindowItem/emailVerifyDialogWindowItem.qml").createObject(null);
+                    emailVerifyDialogWindowItem.sendEmail.connect(function() {
+                    });
+                    emailVerifyDialogWindowItem.verifyEmail.connect(function() {
+                    });
+                    emailVerifyDialogWindowItem.closeVerify.connect(function() {
+                        disconnectFromHost();
+                        signArea.enabled = true;
+                    });
+                } else if (message === "false") {
+                }
             }
             onErrorOccurred: (error)=> {
-                let alterObject = Qt.createComponent("Alter.qml").createObject(root, {
+                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
                     alterLabelText: qsTr("链接异常"),
                     alterLabelSize: regularFontSizeSetting.sliderBody.value,
-                    alterRadius: elementRadiusSetting.sliderBody.value,
+                    alterRadius: componentRadiusSetting.sliderBody.value,
                     alterBackgroundColor: foreColorSettingInput.colorInput.text,
                     alterAnimationTime: animationTimeSetting.sliderBody.value,
                     alterPauseTime: alterPauseTimeSetting.sliderBody.value,
@@ -795,7 +823,7 @@ Window {
         }
         TextInputItem {
             id: signSrcInput
-            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
             textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -812,7 +840,7 @@ Window {
         }
         TextInputItem {
             id: signPasswordInput
-            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
             textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -820,6 +848,7 @@ Window {
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此键入密码")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
+            textInput.echoMode: TextInput.Password
             x: regularFontSizeSetting.sliderBody.value * 2
             y: signSrcInput.y + signSrcInput.height + regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
@@ -827,7 +856,7 @@ Window {
         }
         TextInputItem {
             id: signPasswordInputRepeat
-            textInputItemRadius: elementRadiusSetting.sliderBody.value
+            textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
             textInputItemBackgroundColor: foreColorSettingInput.colorInput.text
@@ -835,6 +864,7 @@ Window {
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此确认密码")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
+            textInput.echoMode: TextInput.Password
             x: regularFontSizeSetting.sliderBody.value * 2
             y: signPasswordInput.y + signPasswordInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -842,16 +872,16 @@ Window {
         }
         ButtonItem {
             id: signButton
-            buttonItemRadius: elementRadiusSetting.sliderBody.value
+            buttonItemRadius: componentRadiusSetting.sliderBody.value
             buttonItemBackgroundColor: brightColorSettingInput.colorInput.text
             buttonItemAnimationTime: animationTimeSetting.sliderBody.value
             buttonItemLabelText: qsTr("注册")
             buttonItemLabelColor: lightColorSettingInput.colorInput.text
             buttonItemLabelSize: Math.floor(regularFontSizeSetting.sliderBody.value / 4 * 5)
             function buttonItemClick() {
-                let alterObject = Qt.createComponent("Alter.qml").createObject(root, {
+                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
                     alterLabelSize: regularFontSizeSetting.sliderBody.value,
-                    alterRadius: elementRadiusSetting.sliderBody.value,
+                    alterRadius: componentRadiusSetting.sliderBody.value,
                     alterBackgroundColor: foreColorSettingInput.colorInput.text,
                     alterAnimationTime: animationTimeSetting.sliderBody.value,
                     alterPauseTime: alterPauseTimeSetting.sliderBody.value,
@@ -929,7 +959,7 @@ Window {
         category: "themeConfig"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/themeConfig.conf"
         property int windowRadius: 24
-        property int elementRadius: 8
+        property int componentRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
         property int alterPauseTime: 1000
@@ -943,7 +973,7 @@ Window {
     }
 
     Component.onCompleted: {
-        let keys = ["windowRadius", "elementRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
+        let keys = ["windowRadius", "componentRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
         let res = false;
         for (let key of keys)
             if (themeConfig.value(key, "NULL") === "NULL") {

@@ -1,12 +1,15 @@
 import QtCore
 import QtQuick
 import Qt5Compat.GraphicalEffects
+import "qrc:/components"
+import "qrc:/pages"
 
 Window {
     id: emailVerify
     signal sendEmail()
     signal verifyEmail()
-    width: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 24
+    signal closeVerify()
+    width: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 20
     height: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 16
     visible: true
     flags: Qt.FramelessWindowHint | Qt.Window
@@ -42,7 +45,7 @@ Window {
             }
             width: exitLabel.font.pixelSize * 3
             height: exitLabel.font.pixelSize * 2
-            radius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+            radius: themeConfig.value("componentRadius", themeConfig.componentRadius)
             topRightRadius: themeConfig.value("windowRadius", themeConfig.windowRadius)
             color: themeConfig.value("backColor", themeConfig.backColor)
             ColorAnimation {
@@ -106,14 +109,17 @@ Window {
                     exitParallelAnimationReverse.start();
                     exitLabelParallelAnimationReverse.start();
                 }
-                onClicked: emailVerify.destroy()
+                onClicked: {
+                    emailVerify.closeVerify();
+                    emailVerify.destroy();
+                }
             }
         }
     }
 
     TextInputItem {
         id: emailVerifyInput
-        textInputItemRadius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+        textInputItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
         textInputItemFocusBorderColor: themeConfig.value("brightColor", themeConfig.brightColor)
         textInputItemDefaultBorderColor: themeConfig.value("backColor", themeConfig.backColor)
         textInputItemBackgroundColor: themeConfig.value("foreColor", themeConfig.foreColor)
@@ -139,7 +145,7 @@ Window {
         color: themeConfig.value("backColor", themeConfig.backColor)
         TextInputItem {
             id: emailVerifyGetValue
-            textInputItemRadius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+            textInputItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
             textInputItemFocusBorderColor: themeConfig.value("brightColor", themeConfig.brightColor)
             textInputItemDefaultBorderColor: themeConfig.value("backColor", themeConfig.backColor)
             textInputItemBackgroundColor: themeConfig.value("foreColor", themeConfig.foreColor)
@@ -156,16 +162,16 @@ Window {
         }
         ButtonItem {
             id: emailVerifyGetButton
-            buttonItemRadius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+            buttonItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
             buttonItemBackgroundColor: themeConfig.value("brightColor", themeConfig.brightColor)
             buttonItemAnimationTime: themeConfig.value("animationTime", themeConfig.animationTime)
             buttonItemLabelText: qsTr("获取验证码")
             buttonItemLabelColor: themeConfig.value("lightColor", themeConfig.lightColor)
             buttonItemLabelSize: Math.floor(themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 4 * 3)
             function buttonItemClick() {
-                let alterObject = Qt.createComponent("Alter.qml").createObject(emailVerify, {
+                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(emailVerify, {
                     alterLabelSize: themeConfig.value("regularFontSize", themeConfig.regularFontSize),
-                    alterRadius: themeConfig.value("elementRadius", themeConfig.elementRadius),
+                    alterRadius: themeConfig.value("componentRadius", themeConfig.componentRadius),
                     alterBackgroundColor: themeConfig.value("foreColor", themeConfig.foreColor),
                     alterAnimationTime: themeConfig.value("animationTime", themeConfig.animationTime),
                     alterPauseTime: themeConfig.value("alterPauseTime", themeConfig.alterPauseTime),
@@ -192,16 +198,16 @@ Window {
 
     ButtonItem {
         id: emailVerifyButton
-        buttonItemRadius: themeConfig.value("elementRadius", themeConfig.elementRadius)
+        buttonItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
         buttonItemBackgroundColor: themeConfig.value("brightColor", themeConfig.brightColor)
         buttonItemAnimationTime: themeConfig.value("animationTime", themeConfig.animationTime)
         buttonItemLabelText: qsTr("注册")
         buttonItemLabelColor: themeConfig.value("lightColor", themeConfig.lightColor)
         buttonItemLabelSize: Math.floor(themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 4 * 5)
         function buttonItemClick() {
-            let alterObject = Qt.createComponent("Alter.qml").createObject(emailVerify, {
+            let alterObject = Qt.createComponent("/components/Alter.qml").createObject(emailVerify, {
                 alterLabelSize: themeConfig.value("regularFontSize", themeConfig.regularFontSize),
-                alterRadius: themeConfig.value("elementRadius", themeConfig.elementRadius),
+                alterRadius: themeConfig.value("componentRadius", themeConfig.componentRadius),
                 alterBackgroundColor: themeConfig.value("foreColor", themeConfig.foreColor),
                 alterAnimationTime: themeConfig.value("animationTime", themeConfig.animationTime),
                 alterPauseTime: themeConfig.value("alterPauseTime", themeConfig.alterPauseTime),
@@ -230,7 +236,7 @@ Window {
         category: "themeConfig"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/themeConfig.conf"
         property int windowRadius: 24
-        property int elementRadius: 8
+        property int componentRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
         property int alterPauseTime: 1000
@@ -244,7 +250,7 @@ Window {
     }
 
     Component.onCompleted: {
-        let keys = ["windowRadius", "elementRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
+        let keys = ["windowRadius", "componentRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
         let res = false;
         for (let key of keys)
             if (themeConfig.value(key, "NULL") === "NULL") {
@@ -252,5 +258,15 @@ Window {
                 res = true;
             }
         if (res) themeConfig.sync();
+
+        let alterObject = Qt.createComponent("/components/Alter.qml").createObject(emailVerify, {
+           alterLabelText: qsTr("该服务器要求完成邮箱验证"),
+           alterLabelSize: regularFontSizeSetting.sliderBody.value,
+           alterRadius: componentRadiusSetting.sliderBody.value,
+           alterBackgroundColor: foreColorSettingInput.colorInput.text,
+           alterAnimationTime: animationTimeSetting.sliderBody.value,
+           alterPauseTime: alterPauseTimeSetting.sliderBody.value,
+           alterLabelColor: lightColorSettingInput.colorInput.text
+        });
     }
 }
