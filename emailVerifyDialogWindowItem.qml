@@ -118,7 +118,7 @@ Window {
     }
 
     TextInputItem {
-        id: emailVerifyInput
+        id: emailInput
         textInputItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
         textInputItemFocusBorderColor: themeConfig.value("brightColor", themeConfig.brightColor)
         textInputItemDefaultBorderColor: themeConfig.value("backColor", themeConfig.backColor)
@@ -128,7 +128,7 @@ Window {
         textInputItemPlaceholderText: qsTr("于此键入电子邮箱")
         textInputItemPlaceholderColor: themeConfig.value("textColor", themeConfig.textColor)
         textInput.validator: RegularExpressionValidator {
-            regularExpression: /[1-9a-zA-Z]*@(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/
+            regularExpression: /[0-9a-zA-Z]*@(([0-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/
         }
         x: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2
         y: exit.y + exit.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2
@@ -139,12 +139,12 @@ Window {
     Rectangle {
         id: emailVerifyGetArea
         x: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2
-        y: emailVerifyInput.y + emailVerifyInput.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2
+        y: emailInput.y + emailInput.height + themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2
         width: parent.width - x * 2
         height: themeConfig.value("regularFontSize", themeConfig.regularFontSize) / 2 * 3
         color: themeConfig.value("backColor", themeConfig.backColor)
         TextInputItem {
-            id: emailVerifyGetValue
+            id: emailVerifyCode
             textInputItemRadius: themeConfig.value("componentRadius", themeConfig.componentRadius)
             textInputItemFocusBorderColor: themeConfig.value("brightColor", themeConfig.brightColor)
             textInputItemDefaultBorderColor: themeConfig.value("backColor", themeConfig.backColor)
@@ -177,13 +177,15 @@ Window {
                     alterPauseTime: themeConfig.value("alterPauseTime", themeConfig.alterPauseTime),
                     alterLabelColor: themeConfig.value("lightColor", themeConfig.lightColor)
                 });
-                if (emailVerifyInput.textInput.length === 0) {
-                    emailVerifyInput.textInput.focus = true;
+                if (emailInput.textInput.length === 0) {
+                    emailInput.textInput.focus = true;
                     alterObject.alterLabelText = "请输入电子邮箱";
-                } else if (!new RegExp(/[1-9a-zA-Z]*@(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/).test(emailVerifyInput.textInput.text)) {
-                    emailVerifyInput.textInput.focus = true;
+                } else if (!new RegExp(/[0-9a-zA-Z]*@(([0-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/).test(emailInput.textInput.text)) {
+                    emailInput.textInput.focus = true;
                     alterObject.alterLabelText = "电子邮箱格式异常";
                 } else {
+                    alterObject.alterLabelText = "已请求验证码";
+                    emailVerify.sendEmail();
                 }
             }
             x: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2
@@ -213,16 +215,18 @@ Window {
                 alterPauseTime: themeConfig.value("alterPauseTime", themeConfig.alterPauseTime),
                 alterLabelColor: themeConfig.value("lightColor", themeConfig.lightColor)
             });
-            if (emailVerifyInput.textInput.length === 0) {
-                emailVerifyInput.textInput.focus = true;
+            if (emailInput.textInput.length === 0) {
+                emailInput.textInput.focus = true;
                 alterObject.alterLabelText = "请输入电子邮箱";
-            } else if (!new RegExp(/[1-9a-zA-Z]*@(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/).test(emailVerifyInput.textInput.text)) {
-                emailVerifyInput.textInput.focus = true;
+            } else if (!new RegExp(/[0-9a-zA-Z]*@(([0-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/).test(emailInput.textInput.text)) {
+                emailInput.textInput.focus = true;
                 alterObject.alterLabelText = "电子邮箱格式异常";
-            } else if (emailVerifyGetValue.textInput.length === 0) {
-                emailVerifyGetValue.textInput.focus = true;
+            } else if (emailVerifyCode.textInput.length === 0) {
+                emailVerifyCode.textInput.focus = true;
                 alterObject.alterLabelText = "请输入验证码";
             } else {
+                alterObject.alterLabelText = "已发送验证码";
+                emailVerify.verifyEmail();
             }
         }
         x: themeConfig.value("regularFontSize", themeConfig.regularFontSize) * 2
@@ -269,4 +273,7 @@ Window {
            alterLabelColor: lightColorSettingInput.colorInput.text
         });
     }
+    property TextInputItem emailTextInput: emailInput
+    property TextInputItem verifyCodeInput: emailVerifyCode
+    property ButtonItem verifyCodeButton: emailVerifyGetButton
 }

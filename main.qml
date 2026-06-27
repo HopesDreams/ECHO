@@ -804,15 +804,8 @@ Window {
                 // 0：测试连接；
                 // 1：判断是否需要邮箱验证
                 // 2：注册请求（密码经 [x = (SHA256 y) xor y] 加密）
-                // 3：
-                // 4：
-                // 5：
-                // 6：
-                // 7：
-                // 8：
-                // 9：
-                // a：
-                // b：
+                // 3：请求验证码
+                // 4：确认验证码
                     case '0':
                         Qt.createComponent("/components/Alter.qml").createObject(root, {
                             alterLabelText: qsTr("连接成功"),
@@ -830,8 +823,12 @@ Window {
                             signArea.enabled = false;
                             let emailVerifyDialogWindowItem = Qt.createComponent("/dialogWindowItem/emailVerifyDialogWindowItem.qml").createObject(null);
                             emailVerifyDialogWindowItem.sendEmail.connect(function() {
+                                emailVerifyDialogWindowItem.verifyCodeButton.visible = false;
+                                sendMessage('3', emailVerifyDialogWindowItem.emailTextInput.textInput.text);
                             });
                             emailVerifyDialogWindowItem.verifyEmail.connect(function() {
+                                sendMessage('4', emailVerifyDialogWindowItem.verifyCodeInput.textInput.text);
+                                emailVerifyDialogWindowItem.destroy();
                             });
                             emailVerifyDialogWindowItem.closeVerify.connect(function() {
                                 disconnectFromHost();
