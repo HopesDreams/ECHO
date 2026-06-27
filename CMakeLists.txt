@@ -23,6 +23,7 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         ${PROJECT_SOURCES}
         TcpSocket.h TcpSocket.cpp
         SHA256.h SHA256.cpp
+        SHA256.h SHA256.cpp
 
 
 

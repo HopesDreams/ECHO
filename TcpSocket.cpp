@@ -30,18 +30,22 @@ void TcpClient::disconnectFromHost()
     m_socket->disconnectFromHost();
 }
 
-void TcpClient::sendMessage(const QString &message)
+void TcpClient::sendMessage(char type, const QString &message)
 {
-    sendData(message.toUtf8() + "\n");
+    sendData(type, message.toUtf8() + "\n");
 }
 
-void TcpClient::sendData(const QByteArray &data)
+void TcpClient::sendData(char type, const QByteArray &data)
 {
+    QByteArray result;
+    result.append('0');
+    result.append(type);
+    result.append('0');
+    result.append('0');
+    result.append(data);
     if (m_socket->state() == QAbstractSocket::ConnectedState) {
-        m_socket->write(data);
+        m_socket->write(result);
         m_socket->flush();
-    } else {
-        qWarning("Socket not connected");
     }
 }
 

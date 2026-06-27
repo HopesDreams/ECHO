@@ -16,6 +16,7 @@ Rectangle {
     property string sliderItemLabelText
     property string sliderItemLabelColor
     property int sliderItemLabelSize
+    property string sliderItemValueUnit
     radius: sliderItemRadius
     color: sliderItemBackgroundColor
     Slider {
@@ -40,7 +41,7 @@ Rectangle {
         }
         handle: null
         Rectangle {
-            x: (sliderBody.width - width) / sliderBody.to * sliderBody.value
+            x: (sliderBody.width - width) / (sliderBody.to - sliderBody.from) * (sliderBody.value - sliderBody.from)
             width: sliderItem.sliderItemLabelSize
             height: sliderItem.sliderItemLabelSize
             radius: sliderItem.sliderItemRadius
@@ -67,7 +68,7 @@ Rectangle {
             bottom: sliderItem.bottom
         }
         height: sliderItem.height / 2
-        text: sliderBody.value
+        text: sliderBody.value + sliderItemValueUnit
         color: sliderItem.sliderItemLabelColor
         font.pixelSize: sliderItem.sliderItemLabelSize
     }

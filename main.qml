@@ -211,7 +211,7 @@ Window {
         bottomRightRadius: windowRadiusSetting.sliderBody.value
         color: backColorSettingInput.colorInput.text
         TextInputItem {
-            id: srcInput
+            id: loginSrcInput
             textInputItemRadius: componentRadiusSetting.sliderBody.value
             textInputItemFocusBorderColor: brightColorSettingInput.colorInput.text
             textInputItemDefaultBorderColor: backColorSettingInput.colorInput.text
@@ -237,8 +237,9 @@ Window {
             textInputItemTextSize: regularFontSizeSetting.sliderBody.value
             textInputItemPlaceholderText: qsTr("于此键入账户")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
+            textInput.text: userInformation.value("uid", "")
             x: regularFontSizeSetting.sliderBody.value * 2
-            y: srcInput.y + srcInput.height + regularFontSizeSetting.sliderBody.value * 2
+            y: loginSrcInput.y + loginSrcInput.height + regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
             height: regularFontSizeSetting.sliderBody.value * 2
         }
@@ -253,6 +254,7 @@ Window {
             textInputItemPlaceholderText: qsTr("于此键入密码")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
             textInput.echoMode: TextInput.Password
+            textInput.maximumLength: 16
             x: regularFontSizeSetting.sliderBody.value * 2
             y: loginUserInput.y + loginUserInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -275,11 +277,11 @@ Window {
                     alterPauseTime: alterPauseTimeSetting.sliderBody.value,
                     alterLabelColor: lightColorSettingInput.colorInput.text
                 });
-                if (srcInput.textInput.length === 0) {
-                    srcInput.textInput.focus = true;
+                if (loginSrcInput.textInput.length === 0) {
+                    loginSrcInput.textInput.focus = true;
                     alterObject.alterLabelText = "请输入服务地址";
-                } else if (!new RegExp(/(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})|(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+|([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}):(6553[0-5]|s|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[0-5][0-9]{4}|[0-9]{1,4})/).test(srcInput.textInput.text)) {
-                    srcInput.textInput.focus = true;
+                } else if (!new RegExp(/(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})|(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+|([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}):(6553[0-5]|s|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[0-5][0-9]{4}|[0-9]{1,4})/).test(loginSrcInput.textInput.text)) {
+                    loginSrcInput.textInput.focus = true;
                     alterObject.alterLabelText = "服务地址格式异常";
                 } else if (loginUserInput.textInput.length === 0) {
                     loginUserInput.textInput.focus = true;
@@ -347,7 +349,7 @@ Window {
             id: windowRadiusSetting
             sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
-            sliderItemTo: regularFontSizeSetting.sliderBody.value * 3
+            sliderItemTo: regularFontSizeSetting.sliderBody.value * 2
             sliderItemValue: themeConfig.value("windowRadius", themeConfig.windowRadius)
             sliderItemStepSize: 1
             sliderItemColor: foreColorSettingInput.colorInput.text
@@ -355,6 +357,7 @@ Window {
             sliderItemLabelText: qsTr("窗口圆角尺寸")
             sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            sliderItemValueUnit: qsTr("像素")
             x: regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
             height: regularFontSizeSetting.sliderBody.value * 2
@@ -363,7 +366,7 @@ Window {
             id: componentRadiusSetting
             sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
-            sliderItemTo: regularFontSizeSetting.sliderBody.value * 4
+            sliderItemTo: regularFontSizeSetting.sliderBody.value * 2
             sliderItemValue: themeConfig.value("componentRadius", themeConfig.componentRadius)
             sliderItemStepSize: 1
             sliderItemColor: foreColorSettingInput.colorInput.text
@@ -371,6 +374,7 @@ Window {
             sliderItemLabelText: qsTr("元素圆角尺寸")
             sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            sliderItemValueUnit: qsTr("像素")
             x: regularFontSizeSetting.sliderBody.value * 2
             y: windowRadiusSetting.y + windowRadiusSetting.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -389,6 +393,7 @@ Window {
             sliderItemLabelText: qsTr("基准字体大小")
             sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            sliderItemValueUnit: qsTr("像素")
             x: regularFontSizeSetting.sliderBody.value * 2
             y: componentRadiusSetting.y + componentRadiusSetting.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -407,6 +412,7 @@ Window {
             sliderItemLabelText: qsTr("动画过渡时间")
             sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            sliderItemValueUnit: qsTr("毫秒")
             x: regularFontSizeSetting.sliderBody.value * 2
             y: regularFontSizeSetting.y + regularFontSizeSetting.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -416,15 +422,16 @@ Window {
             id: alterPauseTimeSetting
             sliderItemRadius: componentRadiusSetting.sliderBody.value
             sliderItemBackgroundColor: backColorSettingInput.colorInput.text
-            sliderItemFrom: 500
-            sliderItemTo: 5000
+            sliderItemFrom: 50
+            sliderItemTo: 500
             sliderItemValue: themeConfig.value("alterPauseTime", themeConfig.alterPauseTime)
-            sliderItemStepSize: 100
+            sliderItemStepSize: 50
             sliderItemColor: foreColorSettingInput.colorInput.text
             sliderItemHandleColor: textColorSettingInput.colorInput.text
             sliderItemLabelText: qsTr("弹窗滞留时间")
             sliderItemLabelColor: textColorSettingInput.colorInput.text
             sliderItemLabelSize: regularFontSizeSetting.sliderBody.value
+            sliderItemValueUnit: qsTr("毫秒/字")
             x: regularFontSizeSetting.sliderBody.value * 2
             y: animationTimeSetting.y + animationTimeSetting.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -699,6 +706,15 @@ Window {
                 themeConfig.setValue("textColor", textColorSettingInput.colorInput.text);
                 themeConfig.setValue("shadowColor", shadowColorSettingInput.colorInput.text);
                 themeConfig.sync();
+                Qt.createComponent("/components/Alter.qml").createObject(root, {
+                    alterLabelText: qsTr("设置已保存"),
+                    alterLabelSize: regularFontSizeSetting.sliderBody.value,
+                    alterRadius: componentRadiusSetting.sliderBody.value,
+                    alterBackgroundColor: foreColorSettingInput.colorInput.text,
+                    alterAnimationTime: animationTimeSetting.sliderBody.value,
+                    alterPauseTime: alterPauseTimeSetting.sliderBody.value,
+                    alterLabelColor: lightColorSettingInput.colorInput.text
+                });
             }
             x: regularFontSizeSetting.sliderBody.value * 2
             y: colorSettingArea.y + colorSettingArea.height + regularFontSizeSetting.sliderBody.value
@@ -770,10 +786,10 @@ Window {
         TcpSocket {
             id: signTcpSocket
             onConnected: {
-                sendMessage("Connect test message.");
+                sendMessage('0', "Connect test message.");
             }
             onDisconnected: {
-                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
+                Qt.createComponent("/components/Alter.qml").createObject(root, {
                     alterLabelText: qsTr("链接断开"),
                     alterLabelSize: regularFontSizeSetting.sliderBody.value,
                     alterRadius: componentRadiusSetting.sliderBody.value,
@@ -784,33 +800,73 @@ Window {
                 });
             }
             onMessageReceived: (message)=> {
-                if (message === "Connect test message.") {
-                    let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
-                       alterLabelText: qsTr("连接成功"),
-                       alterLabelSize: regularFontSizeSetting.sliderBody.value,
-                       alterRadius: componentRadiusSetting.sliderBody.value,
-                       alterBackgroundColor: foreColorSettingInput.colorInput.text,
-                       alterAnimationTime: animationTimeSetting.sliderBody.value,
-                       alterPauseTime: alterPauseTimeSetting.sliderBody.value,
-                       alterLabelColor: lightColorSettingInput.colorInput.text
-                    });
-                    sendMessage("Email verify.");
-                } else if (message === "true") {
-                    signArea.enabled = false;
-                    let emailVerifyDialogWindowItem = Qt.createComponent("/dialogWindowItem/emailVerifyDialogWindowItem.qml").createObject(null);
-                    emailVerifyDialogWindowItem.sendEmail.connect(function() {
-                    });
-                    emailVerifyDialogWindowItem.verifyEmail.connect(function() {
-                    });
-                    emailVerifyDialogWindowItem.closeVerify.connect(function() {
-                        disconnectFromHost();
-                        signArea.enabled = true;
-                    });
-                } else if (message === "false") {
+                switch (message[1]) {
+                // 0：测试连接；
+                // 1：判断是否需要邮箱验证
+                // 2：注册请求（密码经 [x = (SHA256 y) xor y] 加密）
+                // 3：
+                // 4：
+                // 5：
+                // 6：
+                // 7：
+                // 8：
+                // 9：
+                // a：
+                // b：
+                    case '0':
+                        Qt.createComponent("/components/Alter.qml").createObject(root, {
+                            alterLabelText: qsTr("连接成功"),
+                            alterLabelSize: regularFontSizeSetting.sliderBody.value,
+                            alterRadius: componentRadiusSetting.sliderBody.value,
+                            alterBackgroundColor: foreColorSettingInput.colorInput.text,
+                            alterAnimationTime: animationTimeSetting.sliderBody.value,
+                            alterPauseTime: alterPauseTimeSetting.sliderBody.value,
+                            alterLabelColor: lightColorSettingInput.colorInput.text
+                        });
+                        sendMessage('1', "Email verify.");
+                        break;
+                    case '1':
+                        if (message.substr(4) === "true") {
+                            signArea.enabled = false;
+                            let emailVerifyDialogWindowItem = Qt.createComponent("/dialogWindowItem/emailVerifyDialogWindowItem.qml").createObject(null);
+                            emailVerifyDialogWindowItem.sendEmail.connect(function() {
+                            });
+                            emailVerifyDialogWindowItem.verifyEmail.connect(function() {
+                            });
+                            emailVerifyDialogWindowItem.closeVerify.connect(function() {
+                                disconnectFromHost();
+                                signArea.enabled = true;
+                            });
+                        } else if (message.substr(4) === "false") {
+                            sendMessage('2', sha256.stringXor(sha256.getSHA256(signPasswordInput.textInput.text), signPasswordInput.textInput.text));
+                        }
+                        break;
+                    case '2':
+                        Qt.createComponent("/components/Alter.qml").createObject(root, {
+                            alterLabelText: qsTr("注册成功，请妥善保存 UID"),
+                            alterLabelSize: regularFontSizeSetting.sliderBody.value,
+                            alterRadius: componentRadiusSetting.sliderBody.value,
+                            alterBackgroundColor: foreColorSettingInput.colorInput.text,
+                            alterAnimationTime: animationTimeSetting.sliderBody.value,
+                            alterPauseTime: alterPauseTimeSetting.sliderBody.value,
+                            alterLabelColor: lightColorSettingInput.colorInput.text
+                        });
+                        userInformation.setValue("uid", message.substr(4));
+                        userInformation.sync();
+                        loginArea.visible = true;
+                        settingArea.visible = false;
+                        qrCodeLoginArea.visible = false;
+                        signArea.visible = false;
+                        loginSrcInput.textInput.text = signSrcInput.textInput.text;
+                        loginUserInput.textInput.text = userInformation.value("uid");
+                        loginPasswordInput.textInput.text = signPasswordInput.textInput.text;
+                        break;
+                    default:
+                        break;
                 }
             }
             onErrorOccurred: (error)=> {
-                let alterObject = Qt.createComponent("/components/Alter.qml").createObject(root, {
+                Qt.createComponent("/components/Alter.qml").createObject(root, {
                     alterLabelText: qsTr("链接异常"),
                     alterLabelSize: regularFontSizeSetting.sliderBody.value,
                     alterRadius: componentRadiusSetting.sliderBody.value,
@@ -849,6 +905,7 @@ Window {
             textInputItemPlaceholderText: qsTr("于此键入密码")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
             textInput.echoMode: TextInput.Password
+            textInput.maximumLength: 16
             x: regularFontSizeSetting.sliderBody.value * 2
             y: signSrcInput.y + signSrcInput.height + regularFontSizeSetting.sliderBody.value * 2
             width: parent.width - x * 2
@@ -865,6 +922,7 @@ Window {
             textInputItemPlaceholderText: qsTr("于此确认密码")
             textInputItemPlaceholderColor: textColorSettingInput.colorInput.text
             textInput.echoMode: TextInput.Password
+            textInput.maximumLength: 16
             x: regularFontSizeSetting.sliderBody.value * 2
             y: signPasswordInput.y + signPasswordInput.height + regularFontSizeSetting.sliderBody.value / 2
             width: parent.width - x * 2
@@ -962,7 +1020,7 @@ Window {
         property int componentRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
-        property int alterPauseTime: 1000
+        property int alterPauseTime: 100
         property string backColor: "#222831"
         property string foreColor: "#393e46"
         property string brightColor: "#00adb5"
@@ -972,14 +1030,27 @@ Window {
         property string nerdFont: "0xProto Nerd Font"
     }
 
+    Settings {
+        id: userInformation
+        category: "userInformation"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userInformation.conf"
+        property string uid
+        property string userName
+        property string headImagePath
+    }
+
     Component.onCompleted: {
-        let keys = ["windowRadius", "componentRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
-        let res = false;
-        for (let key of keys)
-            if (themeConfig.value(key, "NULL") === "NULL") {
-                themeConfig.setValue(key, themeConfig[key]);
-                res = true;
+        let themeKeys = ["windowRadius", "componentRadius", "regularFontSize", "animationTime", "alterPauseTime", "backColor", "foreColor", "brightColor", "lightColor", "textColor", "shadowColor", "nerdFont"];
+        let themeRes = false;
+        for (let themekey of themeKeys)
+            if (themeConfig.value(themekey, "NULL") === "NULL") {
+                themeConfig.setValue(themekey, themeConfig[themekey]);
+                themeRes = true;
             }
-        if (res) themeConfig.sync();
+        if (themeRes) themeConfig.sync();
+    }
+
+    SHA256 {
+        id: sha256;
     }
 }

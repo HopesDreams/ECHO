@@ -51,7 +51,7 @@ Rectangle {
         id: colorInputMouseArea
         anchors.fill: colorInputItem
         onClicked: {
-            let colorDialog = Qt.createComponent("/components/ColorDialogWindowItem.qml").createObject(null);
+            let colorDialog = Qt.createComponent("/dialogWindowItem/ColorDialogWindowItem.qml").createObject(null);
             colorDialog.selectedColor = colorInput.text;
             colorDialog.returnColor.connect(function(returnColorString) {
                 colorInput.text = returnColorString;

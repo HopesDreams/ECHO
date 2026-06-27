@@ -239,7 +239,7 @@ Window {
         property int componentRadius: 8
         property int regularFontSize: 16
         property int animationTime: 100
-        property int alterPauseTime: 1000
+        property int alterPauseTime: 100
         property string backColor: "#222831"
         property string foreColor: "#393e46"
         property string brightColor: "#00adb5"

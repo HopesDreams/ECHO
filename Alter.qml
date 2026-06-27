@@ -35,7 +35,7 @@ Rectangle {
             }
         }
         PauseAnimation {
-            duration: alter.alterPauseTime
+            duration: alterLabelText.length * alter.alterPauseTime
         }
         NumberAnimation {
             target: alter
@@ -56,7 +56,7 @@ Rectangle {
     }
     Timer {
         id: alterCloseTimer
-        interval: alter.alterAnimationTime * 2 + alter.alterPauseTime
+        interval: alter.alterAnimationTime * 2 + alterLabelText.length * alter.alterPauseTime
         repeat: false
         running: true
         onTriggered: {

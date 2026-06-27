@@ -20,8 +20,8 @@ public:
 public slots:
     void connectToHost(const QString &host, quint16 port);
     void disconnectFromHost();
-    void sendMessage(const QString &message);
-    void sendData(const QByteArray &data);
+    void sendMessage(char type, const QString &message);
+    void sendData(char type, const QByteArray &data);
 
 signals:
     void connected();
