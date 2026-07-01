@@ -1,18 +1,15 @@
 import QtQuick
-import "qrc:/dialogWindowItem"
-import "qrc:/pages"
 
 Rectangle {
     id: textInputItem
+    property int textInputItemLabelSize
     property int textInputItemRadius
-    property string textInputItemFocusBorderColor
-    property string textInputItemDefaultBorderColor
     property string textInputItemBackgroundColor
-    property string textInputItemText
-    property string textInputItemTextColor
-    property int textInputItemTextSize
-    property string textInputItemPlaceholderText
+    property string textInputItemDefaultBorderColor
+    property string textInputItemFocusBorderColor
+    property string textInputItemLabelColor
     property string textInputItemPlaceholderColor
+    property string textInputItemPlaceholderText
     radius: textInputItemRadius
     color: textInput.activeFocus ? textInputItemFocusBorderColor : textInputItemDefaultBorderColor
     Rectangle {
@@ -26,21 +23,20 @@ Rectangle {
         TextInput {
             id: textInput
             anchors.fill: textInputBody
-            leftPadding: textInputItem.textInputItemTextSize / 2
-            rightPadding: textInputItem.textInputItemTextSize / 2
+            leftPadding: textInputItem.textInputItemLabelSize / 2
+            rightPadding: textInputItem.textInputItemLabelSize / 2
             clip: true
-            text: textInputItemText
-            color: textInputItem.textInputItemTextColor
-            font.pixelSize: textInputItem.textInputItemTextSize
+            color: textInputItem.textInputItemLabelColor
+            font.pixelSize: textInputItem.textInputItemLabelSize
             verticalAlignment: Text.AlignVCenter
             Text {
                 id: textInputPlaceholder
                 anchors.fill: textInput
-                leftPadding: textInputItem.textInputItemTextSize / 2
-                rightPadding: textInputItem.textInputItemTextSize / 2
+                leftPadding: textInputItem.textInputItemLabelSize / 2
+                rightPadding: textInputItem.textInputItemLabelSize / 2
                 text: textInputItem.textInputItemPlaceholderText
                 color: textInputItem.textInputItemPlaceholderColor
-                font.pixelSize: textInputItem.textInputItemTextSize
+                font.pixelSize: textInputItem.textInputItemLabelSize
                 verticalAlignment: Text.AlignVCenter
                 visible: textInput.length === 0 && !textInput.activeFocus
             }

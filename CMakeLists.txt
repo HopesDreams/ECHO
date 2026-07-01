@@ -9,12 +9,21 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Quick Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Quick Network LinguistTools)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network LinguistTools)
 
 set(PROJECT_SOURCES
     main.cpp
         qml.qrc
+)
+
+set(TS_FILES
+    ${CMAKE_SOURCE_DIR}/translations/ECHO_zh_CN.ts
+    ${CMAKE_SOURCE_DIR}/translations/ECHO_zh_TW.ts
+)
+
+qt_add_translations(
+    ECHO TS_FILES ${TS_FILES}
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
@@ -24,10 +33,8 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         TcpSocket.h TcpSocket.cpp
         SHA256.h SHA256.cpp
         SHA256.h SHA256.cpp
-
-
-
-
+        Switchlanguage.h Switchlanguage.cpp
+        resources.qrc
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET ECHO APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR

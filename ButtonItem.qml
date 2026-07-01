@@ -1,32 +1,35 @@
 import QtQuick
-import "qrc:/dialogWindowItem"
-import "qrc:/pages"
 
 Rectangle {
     id: buttonItem
+    property int buttonItemAnimationTime
+    property int buttonItemLabelSize
     property int buttonItemRadius
     property string buttonItemBackgroundColor
-    property int buttonItemAnimationTime
-    property string buttonItemLabelText
+    property string buttonItemBackgroundHoverColor
     property string buttonItemLabelColor
-    property int buttonItemLabelSize
+    property string buttonItemLabelHoverColor
+    property string buttonItemLabelText
     function buttonItemClick() {}
     radius: buttonItemRadius
     color: buttonItemBackgroundColor
-    opacity: .7
-    NumberAnimation {
+    ParallelAnimation {
         id: buttonItemParallelAnimation
-        target: buttonItem
-        property: "opacity"
-        to: 1
-        duration: buttonItem.buttonItemAnimationTime
+        ColorAnimation {
+            target: buttonItem
+            property: "color"
+            to: buttonItem.buttonItemBackgroundHoverColor
+            duration: buttonItem.buttonItemAnimationTime
+        }
     }
-    NumberAnimation {
+    ParallelAnimation {
         id: buttonItemParallelAnimationReverse
-        target: buttonItem
-        property: "opacity"
-        to: .7
-        duration: buttonItem.buttonItemAnimationTime
+        ColorAnimation {
+            target: buttonItem
+            property: "color"
+            to: buttonItem.buttonItemBackgroundColor
+            duration: buttonItem.buttonItemAnimationTime
+        }
     }
     Text {
         id: buttonItemLabel
@@ -35,18 +38,40 @@ Rectangle {
         color: buttonItem.buttonItemLabelColor
         font.bold: true
         font.pixelSize: buttonItem.buttonItemLabelSize
+        ParallelAnimation {
+            id: buttonItemLabelParallelAnimation
+            ColorAnimation {
+                target: buttonItemLabel
+                property: "color"
+                to: buttonItem.buttonItemLabelHoverColor
+                duration: buttonItem.buttonItemAnimationTime
+            }
+        }
+        ParallelAnimation {
+            id: buttonItemLabelParallelAnimationReverse
+            ColorAnimation {
+                target: buttonItemLabel
+                property: "color"
+                to: buttonItem.buttonItemLabelColor
+                duration: buttonItem.buttonItemAnimationTime
+            }
+        }
     }
     MouseArea {
         id: buttonItemMouseArea
         anchors.fill: buttonItem
         hoverEnabled: true
         onEntered: {
-            buttonItemParallelAnimationReverse.stop();
-            buttonItemParallelAnimation.start();
+            buttonItemParallelAnimationReverse.stop()
+            buttonItemLabelParallelAnimationReverse.stop()
+            buttonItemParallelAnimation.start()
+            buttonItemLabelParallelAnimation.start()
         }
         onExited: {
-            buttonItemParallelAnimation.stop();
-            buttonItemParallelAnimationReverse.start();
+            buttonItemParallelAnimation.stop()
+            buttonItemLabelParallelAnimation.stop()
+            buttonItemParallelAnimationReverse.start()
+            buttonItemLabelParallelAnimationReverse.start()
         }
         onClicked: buttonItemClick()
     }

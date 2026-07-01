@@ -3,9 +3,11 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QQmlContext>
+#include <QSettings>
 
 #include "TcpSocket.h"
 #include "SHA256.h"
+#include "Switchlanguage.h"
 
 int main(int argc, char *argv[])
 {
@@ -14,7 +16,7 @@ int main(int argc, char *argv[])
 #endif
     QGuiApplication app(argc, argv);
 
-    QFontDatabase::addApplicationFont(":/fonts/fonts/0xProtoNerdFont-Regular.ttf");
+    QFontDatabase::addApplicationFont(":/fonts/fonts/0xProtoNerdFontMono-Regular.ttf");
     QFontDatabase::addApplicationFont(":/fonts/fonts/NotoSansCJK-Regular.ttc");
     QFont notoSansCJKJP;
     notoSansCJKJP.setFamily("Noto Sans CJK JP");
@@ -26,9 +28,15 @@ int main(int argc, char *argv[])
     app.setOrganizationName("ECHO");
     QQmlApplicationEngine engine;
 
+    SwitchLanguage *switchLanguage = new SwitchLanguage(&app, &engine);
+    engine.rootContext()->setContextProperty("switchLanguage", switchLanguage);
+
+    QSettings userSetting(QCoreApplication::applicationDirPath() + "/config/userSetting.conf", QSettings::IniFormat);
+    switchLanguage->switchLanguage(userSetting.value("userSetting/language", 0).toInt());
+
     engine.rootContext()->setContextProperty("appDirPath", QCoreApplication::applicationDirPath());
 
-    const QUrl url(QStringLiteral("qrc:/pages/main.qml"));
+    const QUrl url(QStringLiteral("qrc:/main.qml"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,

@@ -1,21 +1,29 @@
 <RCC>
-    <qresource prefix="/fonts">
-        <file>fonts/0xProtoNerdFont-Regular.ttf</file>
-        <file>fonts/NotoSansCJK-Regular.ttc</file>
-    </qresource>
-    <qresource prefix="/pages">
+    <qresource prefix="/">
         <file>main.qml</file>
     </qresource>
     <qresource prefix="/components">
+        <file>AlterItem.qml</file>
         <file>ButtonItem.qml</file>
-        <file>ColorInputItem.qml</file>
-        <file>Alter.qml</file>
+        <file>ComboBoxItem.qml</file>
+        <file>IconButtonItem.qml</file>
         <file>LinkItem.qml</file>
-        <file>SliderItem.qml</file>
         <file>TextInputItem.qml</file>
     </qresource>
-    <qresource prefix="/dialogWindowItem">
-        <file>ColorDialogWindowItem.qml</file>
-        <file>emailVerifyDialogWindowItem.qml</file>
+    <qresource prefix="/dialogWindows">
+        <file>EmailVerify.qml</file>
+    </qresource>
+    <qresource prefix="/pages">
+        <file>languageSelect.qml</file>
+        <file>userLogin.qml</file>
+        <file>userSign.qml</file>
+    </qresource>
+    <qresource prefix="/windows">
+        <file>WindowItem.qml</file>
+        <file>DialogWindowItem.qml</file>
+    </qresource>
+    <qresource prefix="/qms">
+        <file>qms/ECHO_zh_CN.qm</file>
+        <file>qms/ECHO_zh_TW.qm</file>
     </qresource>
 </RCC>

@@ -1,45 +1,47 @@
 import QtQuick
-import "qrc:/dialogWindowItem"
-import "qrc:/pages"
 
 Text {
     id: linkItem
-    property string labelText
-    property string labelColor
-    property int labelSize
-    property int animationTime
+    property string linkItemText
+    property string linkItemColor
+    property string linkItemHoverColor
+    property int linkItemSize
+    property int linkItemAnimationTime
     function linkItemClick() {}
-    text: labelText
-    color: labelColor
-    font.pixelSize: labelSize
+    text: linkItemText
+    color: linkItemColor
+    font.pixelSize: linkItemSize
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
-    opacity: .7
-    NumberAnimation {
+    ParallelAnimation {
         id: linkItemParallelAnimation
-        target: linkItem
-        property: "opacity"
-        to: 1
-        duration: animationTime
+        ColorAnimation {
+            target: linkItem
+            property: "color"
+            to: linkItem.linkItemHoverColor
+            duration: linkItem.linkItemAnimationTime
+        }
     }
-    NumberAnimation {
+    ParallelAnimation {
         id: linkItemParallelAnimationReverse
-        target: linkItem
-        property: "opacity"
-        to: .7
-        duration: animationTime
+        ColorAnimation {
+            target: linkItem
+            property: "color"
+            to: linkItem.linkItemColor
+            duration: linkItem.linkItemAnimationTime
+        }
     }
     MouseArea {
         id: linkItemMouseArea
         anchors.fill: parent
         hoverEnabled: true
         onEntered: {
-            linkItemParallelAnimationReverse.stop();
-            linkItemParallelAnimation.start();
+            linkItemParallelAnimationReverse.stop()
+            linkItemParallelAnimation.start()
         }
         onExited: {
-            linkItemParallelAnimation.stop();
-            linkItemParallelAnimationReverse.start();
+            linkItemParallelAnimation.stop()
+            linkItemParallelAnimationReverse.start()
         }
         onClicked: linkItemClick()
     }
