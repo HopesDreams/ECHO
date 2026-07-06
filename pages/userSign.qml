@@ -2,11 +2,18 @@ import QtCore
 import QtQuick
 import com.tcpsocket
 import com.sha256
-import "qrc:/components"
-import "qrc:/dialogWindows"
+import com.xml
+import "qrc:/"
 
 Rectangle {
     id: userSign
+    property var idMap: ({userSign, signSrcInput, signPasswordInput, signPasswordInputRepeat, signButton})
+    property int alterItemAnimationTime: 100
+    property int alterItemLabelSize: 24
+    property int alterItemPauseTime: 150
+    property int alterItemRadius: 8
+    property string alterItemBackgroundColor: "#888"
+    property string alterItemLabelColor: userSign.alterItemLabelColor
     color: "transparent"
     TcpSocket {
         id: signTcpSocket
@@ -14,13 +21,13 @@ Rectangle {
             sendMessage('0', "Connect test message.")
         }
         onDisconnected: {
-            Qt.createComponent("/components/AlterItem.qml").createObject(userSign, {
-                alterItemAnimationTime: 100,
-                alterItemLabelSize: 24,
-                alterItemPauseTime: 100,
-                alterItemRadius: 8,
-                alterItemBackgroundColor: "#888",
-                alterItemLabelColor: "#222",
+            Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                alterItemAnimationTime: userSign.alterItemAnimationTime,
+                alterItemLabelSize: userSign.alterItemLabelSize,
+                alterItemPauseTime: userSign.alterItemPauseTime,
+                alterItemRadius: userSign.alterItemRadius,
+                alterItemBackgroundColor: userSign.alterItemBackgroundColor,
+                alterItemLabelColor: userSign.alterItemLabelColor,
                 alterItemLabelText: qsTr("连接断开")
             })
         }
@@ -32,13 +39,13 @@ Rectangle {
             // 3：请求验证码
             // 4：确认验证码
                 case '0':
-                    Qt.createComponent("/components/AlterItem.qml").createObject(userSign, {
-                        alterItemAnimationTime: 100,
-                        alterItemLabelSize: 24,
-                        alterItemPauseTime: 100,
-                        alterItemRadius: 8,
-                        alterItemBackgroundColor: "#888",
-                        alterItemLabelColor: "#222",
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                        alterItemAnimationTime: userSign.alterItemAnimationTime,
+                        alterItemLabelSize: userSign.alterItemLabelSize,
+                        alterItemPauseTime: userSign.alterItemPauseTime,
+                        alterItemRadius: userSign.alterItemRadius,
+                        alterItemBackgroundColor: userSign.alterItemBackgroundColor,
+                        alterItemLabelColor: userSign.alterItemLabelColor,
                         alterItemLabelText: qsTr("连接成功")
                     })
                     sendMessage('1', "Email verify.")
@@ -47,13 +54,13 @@ Rectangle {
                     sendMessage('2', sha256.stringXor(sha256.getSHA256(signPasswordInput.textInput.text), signPasswordInput.textInput.text))
                     break
                 case '2':
-                    Qt.createComponent("/components/AlterItem.qml").createObject(userSign, {
-                        alterItemAnimationTime: 100,
-                        alterItemLabelSize: 24,
-                        alterItemPauseTime: 100,
-                        alterItemRadius: 8,
-                        alterItemBackgroundColor: "#888",
-                        alterItemLabelColor: "#222",
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                        alterItemAnimationTime: userSign.alterItemAnimationTime,
+                        alterItemLabelSize: userSign.alterItemLabelSize,
+                        alterItemPauseTime: userSign.alterItemPauseTime,
+                        alterItemRadius: userSign.alterItemRadius,
+                        alterItemBackgroundColor: userSign.alterItemBackgroundColor,
+                        alterItemLabelColor: userSign.alterItemLabelColor,
                         alterItemLabelText: qsTr("注册成功，请妥善保存 UID")
                     })
                     userInformation.setValue("src", signSrcInput.textInput.text)
@@ -61,16 +68,16 @@ Rectangle {
                     userInformation.sync()
                     break
                 case '4': {
-                    Qt.createComponent("/components/AlterItem.qml").createObject(userSign, {
-                        alterItemAnimationTime: 100,
-                        alterItemLabelSize: 24,
-                        alterItemPauseTime: 100,
-                        alterItemRadius: 8,
-                        alterItemBackgroundColor: "#888",
-                        alterItemLabelColor: "#222",
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                        alterItemAnimationTime: userSign.alterItemAnimationTime,
+                        alterItemLabelSize: userSign.alterItemLabelSize,
+                        alterItemPauseTime: userSign.alterItemPauseTime,
+                        alterItemRadius: userSign.alterItemRadius,
+                        alterItemBackgroundColor: userSign.alterItemBackgroundColor,
+                        alterItemLabelColor: userSign.alterItemLabelColor,
                         alterItemLabelText: qsTr("验证码错误")
                     })
-                    let emailVerifyDialogWindowItem = Qt.createComponent("/dialogWindows/EmailVerify.qml").createObject(null)
+                    let emailVerifyDialogWindowItem = Qt.createComponent("qrc:/EmailVerify.qml").createObject(null)
                     emailVerifyDialogWindowItem.sendEmail.connect(function() {
                         emailVerifyDialogWindowItem.verifyCodeButton.visible = false
                         sendMessage('3', emailVerifyDialogWindowItem.emailTextInput.textInput.text)
@@ -86,7 +93,7 @@ Rectangle {
                     break
                 } case '7': {
                     userSign.enabled = false
-                    let emailVerifyDialogWindowItem = Qt.createComponent("/dialogWindows/EmailVerify.qml").createObject(null)
+                    let emailVerifyDialogWindowItem = Qt.createComponent("qrc:/EmailVerify.qml").createObject(null)
                     emailVerifyDialogWindowItem.sendEmail.connect(function() {
                         emailVerifyDialogWindowItem.verifyCodeButton.visible = false
                         sendMessage('3', emailVerifyDialogWindowItem.emailTextInput.textInput.text)
@@ -105,14 +112,14 @@ Rectangle {
             }
         }
         onErrorOccurred: (error)=> {
-            Qt.createComponent("/components/AlterItem.qml").createObject(userSign, {
+            Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
                 alterItemLabelText: qsTr("连接异常"),
-                alterItemLabelSize: 24,
-                alterItemRadius: 8,
-                alterItemBackgroundColor: "#888",
-                alterItemAnimationTime: 100,
-                alterItemPauseTime: 100,
-                alterItemLabelColor: "#222"
+                alterItemLabelSize: userSign.alterItemLabelSize,
+                alterItemRadius: userSign.alterItemRadius,
+                alterItemBackgroundColor: userSign.alterItemBackgroundColor,
+                alterItemAnimationTime: userSign.alterItemAnimationTime,
+                alterItemPauseTime: userSign.alterItemPauseTime,
+                alterItemLabelColor: userSign.alterItemLabelColor
             })
         }
     }
@@ -178,13 +185,13 @@ Rectangle {
         buttonItemLabelHoverColor: "#888"
         buttonItemLabelText: qsTr("注册")
         function buttonItemClick() {
-            let alterObject = Qt.createComponent("/components/AlterItem.qml").createObject(userSign, {
-                alterItemAnimationTime: 100,
-                alterItemLabelSize: 24,
-                alterItemPauseTime: 100,
-                alterItemRadius: 8,
-                alterItemBackgroundColor: "#888",
-                alterItemLabelColor: "#222",
+            let alterObject = Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                alterItemAnimationTime: userSign.alterItemAnimationTime,
+                alterItemLabelSize: userSign.alterItemLabelSize,
+                alterItemPauseTime: userSign.alterItemPauseTime,
+                alterItemRadius: userSign.alterItemRadius,
+                alterItemBackgroundColor: userSign.alterItemBackgroundColor,
+                alterItemLabelColor: userSign.alterItemLabelColor,
             })
             if (signSrcInput.textInput.length === 0) {
                 signSrcInput.textInput.focus = true
@@ -230,5 +237,33 @@ Rectangle {
 
     SHA256 {
         id: sha256
+    }
+
+    XML {
+        id: userSignXML
+    }
+
+    Component.onCompleted: {
+        let items = ["userSign", "signSrcInput", "signPasswordInput", "signPasswordInputRepeat", "signButton"]
+        let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
+        if (userSetting.value("themePackagePath", "") !== "") {
+            for (let item in items) {
+                let xml = userSignXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
+                for (let style in xml) {
+                    idMap[items[item]][xml[style][0]] = xml[style][1]
+                }
+            }
+            for (let alterItem in alterItems)
+            if (userSignXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem]) !== "")
+                userSign[alterItems[alterItem]] = userSignXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem])
+        }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }

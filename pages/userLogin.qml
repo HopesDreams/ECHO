@@ -2,10 +2,18 @@ import QtCore
 import QtQuick
 import com.tcpsocket
 import com.sha256
-import "qrc:/components"
+import com.xml
+import "qrc:/"
 
 Rectangle {
     id: userLogin
+    property var idMap: ({userLogin, loginSrcInput, loginUserInput, loginPasswordInput, loginButton})
+    property int alterItemAnimationTime: 100
+    property int alterItemLabelSize: 24
+    property int alterItemPauseTime: 150
+    property int alterItemRadius: 8
+    property string alterItemBackgroundColor: "#888"
+    property string alterItemLabelColor: userLogin.alterItemLabelColor
     color: "transparent"
     TcpSocket {
         id: loginTcpSocket
@@ -17,25 +25,25 @@ Rectangle {
             // 0：测试连接；
             // 5：登录请求（密码经 [x = (SHA256 y) xor y] 加密）
                 case '0':
-                    Qt.createComponent("/components/AlterItem.qml").createObject(userLogin, {
-                        alterItemAnimationTime: 100,
-                        alterItemLabelSize: 24,
-                        alterItemPauseTime: 100,
-                        alterItemRadius: 8,
-                        alterItemBackgroundColor: "#888",
-                        alterItemLabelColor: "#222",
+                    Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
+                        alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                        alterItemLabelSize: userLogin.alterItemLabelSize,
+                        alterItemPauseTime: userLogin.alterItemPauseTime,
+                        alterItemRadius: userLogin.alterItemRadius,
+                        alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
+                        alterItemLabelColor: userLogin.alterItemLabelColor,
                         alterItemLabelText: qsTr("连接成功")
                     });
                     sendMessage('5', loginUserInput.textInput.text + "?" + sha256.stringXor(sha256.getSHA256(loginPasswordInput.textInput.text), loginPasswordInput.textInput.text))
                     break
                 case '5':
-                    Qt.createComponent("/components/AlterItem.qml").createObject(userLogin, {
-                        alterItemAnimationTime: 100,
-                        alterItemLabelSize: 24,
-                        alterItemPauseTime: 100,
-                        alterItemRadius: 8,
-                        alterItemBackgroundColor: "#888",
-                        alterItemLabelColor: "#222",
+                    Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
+                        alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                        alterItemLabelSize: userLogin.alterItemLabelSize,
+                        alterItemPauseTime: userLogin.alterItemPauseTime,
+                        alterItemRadius: userLogin.alterItemRadius,
+                        alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
+                        alterItemLabelColor: userLogin.alterItemLabelColor,
                         alterItemLabelText: qsTr("登录成功")
                     })
                     disconnectFromHost()
@@ -44,13 +52,13 @@ Rectangle {
                     userInformation.sync()
                     break
                 case '6':
-                    Qt.createComponent("/components/AlterItem.qml").createObject(userLogin, {
-                        alterItemAnimationTime: 100,
-                        alterItemLabelSize: 24,
-                        alterItemPauseTime: 100,
-                        alterItemRadius: 8,
-                        alterItemBackgroundColor: "#888",
-                        alterItemLabelColor: "#222",
+                    Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
+                        alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                        alterItemLabelSize: userLogin.alterItemLabelSize,
+                        alterItemPauseTime: userLogin.alterItemPauseTime,
+                        alterItemRadius: userLogin.alterItemRadius,
+                        alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
+                        alterItemLabelColor: userLogin.alterItemLabelColor,
                         alterItemLabelText: qsTr("登录失败")
                     })
                     disconnectFromHost();
@@ -63,14 +71,14 @@ Rectangle {
             }
         }
         onErrorOccurred: (error)=> {
-            Qt.createComponent("/components/AlterItem.qml").createObject(userLogin, {
+            Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
                 alterItemLabelText: qsTr("连接异常"),
-                alterItemLabelSize: 24,
-                alterItemRadius: 8,
-                alterItemBackgroundColor: "#888",
-                alterItemAnimationTime: 100,
-                alterItemPauseTime: 100,
-                alterItemLabelColor: "#222"
+                alterItemLabelSize: userLogin.alterItemLabelSize,
+                alterItemRadius: userLogin.alterItemRadius,
+                alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
+                alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                alterItemPauseTime: userLogin.alterItemPauseTime,
+                alterItemLabelColor: userLogin.alterItemLabelColor
             })
         }
     }
@@ -136,13 +144,13 @@ Rectangle {
         buttonItemLabelHoverColor: "#888"
         buttonItemLabelText: qsTr("登录")
         function buttonItemClick() {
-            let alterObject = Qt.createComponent("/components/AlterItem.qml").createObject(userLogin, {
-                alterItemAnimationTime: 100,
-                alterItemLabelSize: 24,
-                alterItemPauseTime: 100,
-                alterItemRadius: 8,
-                alterItemBackgroundColor: "#888",
-                alterItemLabelColor: "#222"
+            let alterObject = Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
+                alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                alterItemLabelSize: userLogin.alterItemLabelSize,
+                alterItemPauseTime: userLogin.alterItemPauseTime,
+                alterItemRadius: userLogin.alterItemRadius,
+                alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
+                alterItemLabelColor: userLogin.alterItemLabelColor
             })
             if (loginSrcInput.textInput.length === 0) {
                 loginSrcInput.textInput.focus = true
@@ -183,5 +191,33 @@ Rectangle {
 
     SHA256 {
         id: sha256
+    }
+
+    XML {
+        id: userLoginXML
+    }
+
+    Component.onCompleted: {
+        let items = ["userLogin", "loginSrcInput", "loginUserInput", "loginPasswordInput", "loginButton"]
+        let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
+        if (userSetting.value("themePackagePath", "") !== "") {
+            for (let item in items) {
+                let xml = userLoginXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
+                for (let style in xml) {
+                    idMap[items[item]][xml[style][0]] = xml[style][1]
+                }
+            }
+            for (let alterItem in alterItems)
+            if (userLoginXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem]) !== "")
+                userLogin[alterItems[alterItem]] = userLoginXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem])
+        }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }

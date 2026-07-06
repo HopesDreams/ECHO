@@ -1,4 +1,6 @@
+import QtCore
 import QtQuick
+import com.xml
 
 Rectangle {
     id: iconButtonItem
@@ -87,5 +89,26 @@ Rectangle {
             iconButtonIconParallelAnimationReverse.start()
         }
         onClicked: iconButtonItemClick()
+    }
+
+    XML {
+        id: iconButtonItemXML
+    }
+
+    Component.onCompleted: {
+        let items = ["iconButtonItemAnimationTime", "iconButtonItemIconSize", "iconButtonItemRadius", "iconButtonItemBackgroundColor", "iconButtonItemBackgroundHoverColor", "iconButtonItemIconColor", "iconButtonItemIconFontFamily", "iconButtonItemIconHoverColor"]
+        if (userSetting.value("themePackagePath", "") !== "") {
+            for (let item in items)
+                if (iconButtonItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
+                    iconButtonItem[items[item]] = iconButtonItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
+        }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }

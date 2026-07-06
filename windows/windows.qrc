@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>DialogWindowItem.qml</file>
+        <file>WindowItem.qml</file>
+    </qresource>
+</RCC>

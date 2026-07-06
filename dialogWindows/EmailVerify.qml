@@ -1,10 +1,17 @@
 import QtCore
 import QtQuick
-import "qrc:/components"
-import "qrc:/windows"
+import com.xml
+import "qrc:/"
 
 DialogWindowItem {
     id: emailVerify
+    property var idMap: ({emailVerify, emailInput, emailVerifyGetArea, emailVerifyCode, emailVerifyGetButton, emailVerifyButton})
+    property int alterItemAnimationTime: 100
+    property int alterItemLabelSize: 24
+    property int alterItemPauseTime: 150
+    property int alterItemRadius: 8
+    property string alterItemBackgroundColor: "#888"
+    property string alterItemLabelColor: emailVerify.alterItemLabelColor
     signal sendEmail()
     signal verifyEmail()
     signal closeVerify()
@@ -66,13 +73,13 @@ DialogWindowItem {
             buttonItemLabelHoverColor: "#888"
             buttonItemLabelText: qsTr("获取验证码")
             function buttonItemClick() {
-                let alterObject = Qt.createComponent("/components/AlterItem.qml").createObject(emailVerify, {
-                    alterItemAnimationTime: 100,
-                    alterItemLabelSize: 24,
-                    alterItemPauseTime: 100,
-                    alterItemRadius: 8,
-                    alterItemBackgroundColor: "#888",
-                    alterItemLabelColor: "#222"
+                let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
+                    alterItemAnimationTime: emailVerify.alterItemAnimationTime,
+                    alterItemLabelSize: emailVerify.alterItemLabelSize,
+                    alterItemPauseTime: emailVerify.alterItemPauseTime,
+                    alterItemRadius: emailVerify.alterItemRadius,
+                    alterItemBackgroundColor: emailVerify.alterItemBackgroundColor,
+                    alterItemLabelColor: emailVerify.alterItemLabelColor
                 })
                 if (emailInput.textInput.length === 0) {
                     emailInput.textInput.focus = true
@@ -106,13 +113,13 @@ DialogWindowItem {
         buttonItemLabelHoverColor: "#888"
         buttonItemLabelText: qsTr("注册")
         function buttonItemClick() {
-            let alterObject = Qt.createComponent("/components/AlterItem.qml").createObject(emailVerify, {
-                alterItemAnimationTime: 100,
-                alterItemLabelSize: 24,
-                alterItemPauseTime: 100,
-                alterItemRadius: 8,
-                alterItemBackgroundColor: "#888",
-                alterItemLabelColor: "#222"
+            let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
+                alterItemAnimationTime: emailVerify.alterItemAnimationTime,
+                alterItemLabelSize: emailVerify.alterItemLabelSize,
+                alterItemPauseTime: emailVerify.alterItemPauseTime,
+                alterItemRadius: emailVerify.alterItemRadius,
+                alterItemBackgroundColor: emailVerify.alterItemBackgroundColor,
+                alterItemLabelColor: emailVerify.alterItemLabelColor
             })
             if (emailInput.textInput.length === 0) {
                 emailInput.textInput.focus = true
@@ -135,17 +142,44 @@ DialogWindowItem {
     }
 
     Component.onCompleted: {
-        let alterObject = Qt.createComponent("/components/AlterItem.qml").createObject(emailVerify, {
-            alterItemAnimationTime: 100,
-            alterItemLabelSize: 24,
-            alterItemPauseTime: 100,
-            alterItemRadius: 8,
-            alterItemBackgroundColor: "#888",
-            alterItemLabelColor: "#222",
+        let items = ["emailVerify", "emailInput", "emailVerifyGetArea", "emailVerifyCode", "emailVerifyGetButton", "emailVerifyButton"]
+        let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
+        if (userSetting.value("themePackagePath", "") !== "") {
+            for (let item in items) {
+                let xml = emailVerifyXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
+                for (let style in xml) {
+                    idMap[items[item]][xml[style][0]] = xml[style][1]
+                }
+            }
+            for (let alterItem in alterItems)
+            if (emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem]) !== "")
+                emailVerify[alterItems[alterItem]] = emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem])
+        }
+
+        let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
+            alterItemAnimationTime: emailVerify.alterItemAnimationTime,
+            alterItemLabelSize: emailVerify.alterItemLabelSize,
+            alterItemPauseTime: emailVerify.alterItemPauseTime,
+            alterItemRadius: emailVerify.alterItemRadius,
+            alterItemBackgroundColor: emailVerify.alterItemBackgroundColor,
+            alterItemLabelColor: emailVerify.alterItemLabelColor,
             alterItemLabelText: qsTr("该服务器要求完成邮箱验证")
         })
     }
+
     property TextInputItem emailTextInput: emailInput
     property TextInputItem verifyCodeInput: emailVerifyCode
     property ButtonItem verifyCodeButton: emailVerifyGetButton
+
+    XML {
+        id: emailVerifyXML
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+    }
 }

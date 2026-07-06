@@ -1,9 +1,13 @@
+import QtCore
 import QtQuick
 import Qt5Compat.GraphicalEffects
-import "qrc:/components"
+import com.xml
+import "qrc:/"
 
 Window {
     id: dialogWindow
+
+    property var idMap: ({dialogWindow, dialogWindowShadow, dialogWindowBackground, dialogWindowTopMenu, quited})
 
     function onClose() {}
 
@@ -33,7 +37,7 @@ Window {
     }
 
     Rectangle {
-        id: topMenu
+        id: dialogWindowTopMenu
         anchors {
             top: dialogWindowBackground.top
             left: dialogWindowBackground.left
@@ -67,5 +71,28 @@ Window {
             width: iconButtonItemIconSize * 3
             topRightRadius: dialogWindow.visibility === Window.Windowed ? 16 : iconButtonItemRadius
         }
+    }
+
+    XML {
+        id: dialogWindowItemXML
+    }
+
+    Component.onCompleted: {
+        let items = ["dialogWindow", "dialogWindowShadow", "dialogWindowBackground", "dialogWindowTopMenu", "quited"]
+        if (userSetting.value("themePackagePath", "") !== "")
+            for (let item in items) {
+                let xml = dialogWindowItemXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
+                for (let style in xml) {
+                    idMap[items[item]][xml[style][0]] = xml[style][1]
+                }
+            }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }

@@ -8,6 +8,7 @@
 #include "TcpSocket.h"
 #include "SHA256.h"
 #include "Switchlanguage.h"
+#include "XML.h"
 
 int main(int argc, char *argv[])
 {
@@ -24,6 +25,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterType<TcpClient>("com.tcpsocket", 1, 0, "TcpSocket");
     qmlRegisterType<SHA256>("com.sha256", 1, 0, "SHA256");
+    qmlRegisterType<XML>("com.xml", 1, 0, "XML");
 
     app.setOrganizationName("ECHO");
     QQmlApplicationEngine engine;

@@ -1,4 +1,6 @@
+import QtCore
 import QtQuick
+import com.xml
 
 Rectangle {
     id: comboBoxItem
@@ -38,6 +40,7 @@ Rectangle {
                 color: index === comboBoxItem.comboBoxItemIndex ? comboBoxItem.comboBoxItemTextSelectColor : comboBoxItem.comboBoxItemTextColor
                 font.pixelSize: comboBoxItem.comboBoxItemFontSize
             }
+
             MouseArea {
                 id: comboBoxItemListViewMouseArea
                 anchors.fill: parent
@@ -73,5 +76,26 @@ Rectangle {
         anchors.fill: parent
         propagateComposedEvents: true
         onClicked: comboBoxItemListView.visible = true
+    }
+
+    XML {
+        id: comboBoxItemXML
+    }
+
+    Component.onCompleted: {
+        let items = ["comboBoxItemFontSize", "comboBoxItemRadius", "comboBoxItemBackgroundColor", "comboBoxItemBackgroundSelectColor", "comboBoxItemTextColor", "comboBoxItemTextSelectColor"]
+        if (userSetting.value("themePackagePath", "") !== "") {
+            for (let item in items)
+                if (comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
+                    comboBoxItem[items[item]] = comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
+        }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }

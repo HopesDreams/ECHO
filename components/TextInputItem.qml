@@ -1,4 +1,6 @@
+import QtCore
 import QtQuick
+import com.xml
 
 Rectangle {
     id: textInputItem
@@ -43,4 +45,25 @@ Rectangle {
         }
     }
     property TextInput textInput: textInput
+
+    XML {
+        id: textInputItemXML
+    }
+
+    Component.onCompleted: {
+        let items = ["textInputItemLabelSize", "textInputItemRadius", "textInputItemBackgroundColor", "textInputItemDefaultBorderColor", "textInputItemFocusBorderColor", "textInputItemLabelColor", "textInputItemPlaceholderColor"]
+        if (userSetting.value("themePackagePath", "") !== "") {
+            for (let item in items)
+                if (textInputItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
+                    textInputItem[items[item]] = textInputItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
+        }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+    }
 }

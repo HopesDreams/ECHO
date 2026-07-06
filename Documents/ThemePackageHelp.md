@@ -21,7 +21,7 @@
 
 | ID | QML 类 | 描述 |
 | :--- | :--- | :--- |
-| `languageComboBox` | [`ComboBoxItem`](#下拉列表控件componentscomboboxitem) | 语言选择下拉菜单。 |
+| `languageSelect` | [`ComboBoxItem`](#下拉列表控件componentscomboboxitem) | 语言选择下拉菜单。 |
 
 #### 注册：/pages/userSign
 
@@ -94,12 +94,6 @@
 
 #### 气泡弹窗控件：/components/AlterItem
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `alterItem` | `Rectangle` | 弹窗本体。 |
-| `alterItemParallelAnimation` | `SequentialAnimation` | 弹窗动画。 |
-| `alterItemLabel` | `Text` | 弹窗文本。 |
-
 | 标识符 | 数据类型 | 描述 |
 | :--- | :--- | :--- |
 | `alterItemAnimationTime` | `int` | 弹窗动画时长。 |
@@ -110,16 +104,6 @@
 | `alterItemLabelColor` | `string` | 弹窗文本颜色。 |
 
 #### 按钮控件：/components/ButtonItem
-
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `buttonItem` | `Rectangle` | 按钮本体。 |
-| `buttonItemParallelAnimation` | `ParallelAnimation` | 鼠标移入时的背景动画。 |
-| `buttonItemParallelAnimationReverse` | `ParallelAnimation` | 鼠标移出时的背景动画。 |
-| `buttonItemLabel` | `Text` | 按钮文本。 |
-| `buttonItemLabelParallelAnimation` | `ParallelAnimation` | 鼠标移入时的文本动画。 |
-| `buttonItemLabelParallelAnimationReverse` | `ParallelAnimation` | 鼠标移出时的文本动画。 |
-| `buttonItemMouseArea` | `MouseArea` | 按钮的鼠标监测区域。 |
 
 | 标识符 | 数据类型 | 描述 |
 | :--- | :--- | :--- |
@@ -133,17 +117,6 @@
 
 #### 下拉列表控件：/components/ComboBoxItem
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `comboBoxItem` | `Rectangle` | 下拉列表本体。 |
-| `comboBoxItemListView` | `ListView` | 下拉列表。 |
-| `comboBoxItemListViewDelegate` | `Rectangle` | 下拉列表项。 |
-| `comboBoxItemListViewText` | `Text` | 下拉列表项文本。 |
-| `comboBoxItemValue` | `Text` | 下拉列表当前选项。 |
-| `comboBoxItemListViewMouseArea` | `MouseArea` | 下拉列表项的鼠标监测区域。 |
-| `comboBoxItemonExitedMouseArea` | `MouseArea` | 下拉列表的鼠标移出监测区域。 |
-| `comboBoxItemClickedMouseArea` | `MouseArea` | 下拉列表的鼠标点击监测区域。 |
-
 | 标识符 | 数据类型 | 描述 |
 | :--- | :--- | :--- |
 | `comboBoxItemFontSize` | `int` | 下拉列表文本尺寸。 |
@@ -154,17 +127,6 @@
 | `comboBoxItemTextSelectColor` | `string` | 下拉列表选中项文本颜色。 |
 
 #### 图标按钮控件：/components/IconButtonItem
-
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `iconButtonItem` | `Rectangle` | 按钮本体。 |
-| `iconButtonIconMetrics` | `TextMetrics` | 按钮图标度量指标。 |
-| `iconButtonItemParallelAnimation` | `ParallelAnimation` | 鼠标移入时的背景动画。 |
-| `iconButtonItemParallelAnimationReverse` | `ParallelAnimation` | 鼠标移出时的背景动画。 |
-| `iconButtonIcon` | `Text` | 按钮图标。 |
-| `iconButtonIconParallelAnimation` | `ParallelAnimation` | 鼠标移入时的图标动画。 |
-| `iconButtonIconParallelAnimationReverse` | `ParallelAnimation` | 鼠标移出时的图标动画。 |
-| `iconButtonItemMouseArea` | `MouseArea` | 按钮的鼠标监测区域。 |
 
 | 标识符 | 数据类型 | 描述 |
 | :--- | :--- | :--- |
@@ -179,13 +141,6 @@
 
 #### 链接控件：/components/LinkItem
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `linkItem` | `Text` | 链接本体。 |
-| `linkItemParallelAnimation` | `ParallelAnimation` | 鼠标移入时的背景动画。 |
-| `linkItemParallelAnimationReverse` | `ParallelAnimation` | 鼠标移出时的背景动画。 |
-| `linkItemMouseArea` | `MouseArea` | 链接的鼠标监测区域。 |
-
 | 标识符 | 数据类型 | 描述 |
 | :--- | :--- | :--- |
 | `linkItemAnimationTime` | `int` | 链接动画时长。 |
@@ -193,14 +148,7 @@
 | `linkItemColor` | `string` | 链接文本颜色。 |
 | `linkItemHoverColor` | `string` | 鼠标移入时的链接文本颜色。 |
 
-#### 单行文本输入框控件
-
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `textInputItem` | `Rectangle` | 输入框边框。 |
-| `textInputBody` | `Rectangle` | 输入框背景。 |
-| `textInput` | `TextInput` | 输入框本体。 |
-| `textInputPlaceholder` | `Text` | 输入框提示文本。 |
+#### 单行文本输入框控件：/components/TextInputItem
 
 | 标识符 | 数据类型 | 描述 |
 | :--- | :--- | :--- |

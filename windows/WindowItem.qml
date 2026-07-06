@@ -1,9 +1,13 @@
+import QtCore
 import QtQuick
 import Qt5Compat.GraphicalEffects
-import "qrc:/components"
+import com.xml
+import "qrc:/"
 
 Window {
     id: window
+
+    property var idMap: ({window, windowShadow, windowBackground, topMenu, topMenuMouseArea, quited, maximize,minimize,windowTopLeftMouseArea,windowTopRightMouseArea,windowBottomLeftMouseArea,windowBottomRightMouseArea,windowTopMouseArea,windowLeftMouseArea,windowRightMouseArea,windowBottomMouseArea})
 
     width: 960
     height: 720
@@ -225,5 +229,28 @@ Window {
         height: 16
         cursorShape: Qt.SizeVerCursor
         onPositionChanged: if (window.visibility === Window.Windowed) startSystemResize(Qt.BottomEdge)
+    }
+
+    XML {
+        id: windowItemXML
+    }
+
+    Component.onCompleted: {
+        let items = ["window", "windowShadow", "windowBackground", "topMenu", "topMenuMouseArea", "quited", "maximize", "minimize", "windowTopLeftMouseArea", "windowTopRightMouseArea", "windowBottomLeftMouseArea", "windowBottomRightMouseArea", "windowTopMouseArea", "windowLeftMouseArea", "windowRightMouseArea", "windowBottomMouseArea"]
+        if (userSetting.value("themePackagePath", "") !== "")
+            for (let item in items) {
+                let xml = windowItemXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
+                for (let style in xml) {
+                    idMap[items[item]][xml[style][0]] = xml[style][1]
+                }
+            }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }

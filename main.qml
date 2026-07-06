@@ -1,10 +1,12 @@
 import QtCore
 import QtQuick
-import "qrc:/components"
-import "qrc:/windows"
+import com.xml
+import "qrc:/"
 
 WindowItem {
     id: main
+
+    property var idMap: ({main, mainLoader, previousLink, nextLink})
 
     property var pageSelectValue: ["languageSelect.qml", "userSign.qml", "userLogin.qml"]
     property int pageSelectIndex: userInformation.value("uid", "") === "" ? 0 : 2
@@ -15,7 +17,7 @@ WindowItem {
         y: userInformation.value("uid", "") === "" ? parent.height / 2 - height : main.height / 3
         width: userInformation.value("uid", "") === "" ? 284 : main.width - 96
         height: userInformation.value("uid", "") === "" ? 48 : main.height - y
-        source: "qrc:/pages/" + main.pageSelectValue[pageSelectIndex]
+        source: "qrc:/" + main.pageSelectValue[pageSelectIndex]
     }
 
     LinkItem {
@@ -86,5 +88,28 @@ WindowItem {
         property string uid
         property string userName
         property string headImagePath
+    }
+
+    XML {
+        id: mainXML
+    }
+
+    Component.onCompleted: {
+        let items = ["main", "mainLoader", "previousLink", "nextLink"]
+        if (userSetting.value("themePackagePath", "") !== "")
+            for (let item in items) {
+                let xml = mainXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
+                for (let style in xml) {
+                    idMap[items[item]][xml[style][0]] = xml[style][1]
+                }
+            }
+    }
+
+    Settings {
+        id: userSetting
+        category: "userSetting"
+        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
+        property int language: 0
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
     }
 }
