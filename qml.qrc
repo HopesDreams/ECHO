@@ -2,28 +2,4 @@
     <qresource prefix="/">
         <file>main.qml</file>
     </qresource>
-    <qresource prefix="/components">
-        <file>AlterItem.qml</file>
-        <file>ButtonItem.qml</file>
-        <file>ComboBoxItem.qml</file>
-        <file>IconButtonItem.qml</file>
-        <file>LinkItem.qml</file>
-        <file>TextInputItem.qml</file>
-    </qresource>
-    <qresource prefix="/dialogWindows">
-        <file>EmailVerify.qml</file>
-    </qresource>
-    <qresource prefix="/pages">
-        <file>languageSelect.qml</file>
-        <file>userLogin.qml</file>
-        <file>userSign.qml</file>
-    </qresource>
-    <qresource prefix="/windows">
-        <file>WindowItem.qml</file>
-        <file>DialogWindowItem.qml</file>
-    </qresource>
-    <qresource prefix="/qms">
-        <file>qms/ECHO_zh_CN.qm</file>
-        <file>qms/ECHO_zh_TW.qm</file>
-    </qresource>
 </RCC>

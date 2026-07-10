@@ -1,7 +1,7 @@
 import QtCore
 import QtQuick
 import com.xml
-import "qrc:/"
+import ECHO
 
 DialogWindowItem {
     id: emailVerify
@@ -83,12 +83,12 @@ DialogWindowItem {
                 })
                 if (emailInput.textInput.length === 0) {
                     emailInput.textInput.focus = true
-                    alterObject.alterItemLabelText = "请输入电子邮箱"
+                    alterObject.alterItemLabelText = qsTr("请输入电子邮箱")
                 } else if (!new RegExp(/[0-9a-zA-Z]*@(([0-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/).test(emailInput.textInput.text)) {
                     emailInput.textInput.focus = true
-                    alterObject.alterItemLabelText = "电子邮箱格式异常"
+                    alterObject.alterItemLabelText = qsTr("电子邮箱格式异常")
                 } else {
-                    alterObject.alterItemLabelText = "已请求验证码"
+                    alterObject.alterItemLabelText = qsTr("已请求验证码")
                     emailVerify.sendEmail()
                 }
             }
@@ -123,15 +123,15 @@ DialogWindowItem {
             })
             if (emailInput.textInput.length === 0) {
                 emailInput.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入电子邮箱"
+                alterObject.alterItemLabelText = qsTr("请输入电子邮箱")
             } else if (!new RegExp(/[0-9a-zA-Z]*@(([0-9a-zA-Z]+-*)+\.)+[a-zA-Z]+/).test(emailInput.textInput.text)) {
                 emailInput.textInput.focus = true
-                alterObject.alterItemLabelText = "电子邮箱格式异常"
+                alterObject.alterItemLabelText = qsTr("电子邮箱格式异常")
             } else if (emailVerifyCode.textInput.length === 0) {
                 emailVerifyCode.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入验证码"
+                alterObject.alterItemLabelText = qsTr("请输入验证码")
             } else {
-                alterObject.alterItemLabelText = "已发送验证码"
+                alterObject.alterItemLabelText = qsTr("已发送验证码")
                 emailVerify.verifyEmail()
             }
         }
@@ -144,17 +144,15 @@ DialogWindowItem {
     Component.onCompleted: {
         let items = ["emailVerify", "emailInput", "emailVerifyGetArea", "emailVerifyCode", "emailVerifyGetButton", "emailVerifyButton"]
         let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items) {
-                let xml = emailVerifyXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
-                for (let style in xml) {
-                    idMap[items[item]][xml[style][0]] = xml[style][1]
-                }
+        for (let item in items) {
+            let xml = emailVerifyXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            for (let style in xml) {
+                idMap[items[item]][xml[style][0]] = xml[style][1]
             }
-            for (let alterItem in alterItems)
-            if (emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem]) !== "")
-                emailVerify[alterItems[alterItem]] = emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem])
         }
+        for (let alterItem in alterItems)
+        if (emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
+            emailVerify[alterItems[alterItem]] = emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
 
         let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
             alterItemAnimationTime: emailVerify.alterItemAnimationTime,

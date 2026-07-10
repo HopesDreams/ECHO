@@ -1,13 +1,36 @@
 # ECHO Ciphers Hidden Ouroboros.
 
-ECHO ( ECHO Ciphers Hidden Ouroboros ) 是一款去中心化即时加密通讯软件,具有可扩展和跨平台的特性.
-本项目采用 P2P 通信.本项目基于QT,遵循GPL开源协议.
+ECHO ( ECHO Ciphers Hidden Ouroboros ) 是一款去中心化即时加密通讯软件，具有可扩展和跨平台的特性。
+本项目采用 P2P 通信。本项目基于QT，遵循GPL开源协议。
+
+项目中嵌入的第三方库包括：
+
+- [Argon2](https://github.com/P-H-C/phc-winner-argon2)
+
+作者对以上第三方库的贡献和维护者表示感谢。
 
 ----
 
 ## 使用文档
 
 ### 下载与安装
+
+项目对各大操作系统的支持度如下：
+
+| 操作系统 | 支持度 | 备注 |
+| :--- | :--- | :--- |
+| Windows | [x] 支持 ||
+| Linux | [x] 支持 ||
+| BSD | [ ] 不支持 | 未经开发者测试，不确定实际兼容性。 |
+| Android | [x] 支持 | 请转到 Android 版仓库。 |
+| IOS | [ ] 不支持 |
+| MacOS | [ ] 不支持 |
+
+#### 直接安装
+
+根据您的设备，在 [Releases](https://github.com/HopesDreams/ECHO/releases) 页面下载最新版本的安装包。
+
+#### 编译安装
 
 ### 主题包
 
@@ -17,24 +40,27 @@ ECHO ( ECHO Ciphers Hidden Ouroboros ) 是一款去中心化即时加密通讯�
 
 ### 注册流程
 
-1. 在客户端输入服务端地址与密码，发送注册请求。
-
-2. 根据服务端返回的数据，客户端进入流程 3 或 4。
-
-3. 两端完成电子邮箱验证，根据结果进入流程 4 或 3。
-    - **电子邮箱仅用于验证，不会在服务端或客户端记录。**
-
-4. 客户端将密码经 `x = (SHA256 y) xor y` 后，发送至服务端。
-
-5. 服务端将数据经 `x = (SHA256 y)` 后，存入用户表，用户表结构如下：
-    - **UID char(8)：** 用户ID（随机生成）；
-    - **password char(64)：** 用户密码；
-
-6. 服务端将用户ID发送至客户端，客户端在 `安装目录/config/` 下生成 `userInformation.conf` 文件，文件内容如下：
+1. 客户端在 `安装目录/config/` 下生成 `userInformation.conf` 文件，文件内容如下：
+    - **hash：** 用户密码（argon2id + 随机 salt）；
     - **src：** 服务端地址；
     - **uid：** 用户ID；
     - **name：** 用户名（后续由用户设置，默认为空）；
     - **headImagePath：** 用户头像路径（后续由用户设置，默认为空）；
+
+2. 在客户端输入服务端地址与密码，发送注册请求。
+
+3. 根据服务端返回的数据，客户端进入流程 4 或 5。
+
+4. 两端完成电子邮箱验证，根据结果进入流程 5 或 4。
+    - **电子邮箱仅用于验证，不会在服务端或客户端记录。**
+
+5. 客户端将密码经 `argon2id` + 随机 salt 后，存入 `userInformation.hash` ，并发送至服务端。
+
+6. 服务端将密码经 `SHA256` 后，存入用户表，用户表结构如下：
+    - **UID char(8)：** 用户ID（随机生成）；
+    - **password char(64)：** 用户密码；
+
+7. 服务端将用户 ID 发送至客户端，客户端将用户 ID 存入 `userInformation.uid` ，完成注册。
 
 ### 登录流程
 

@@ -84,11 +84,9 @@ Rectangle {
 
     Component.onCompleted: {
         let items = ["comboBoxItemFontSize", "comboBoxItemRadius", "comboBoxItemBackgroundColor", "comboBoxItemBackgroundSelectColor", "comboBoxItemTextColor", "comboBoxItemTextSelectColor"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items)
-                if (comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
-                    comboBoxItem[items[item]] = comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
-        }
+        for (let item in items)
+            if (comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                comboBoxItem[items[item]] = comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {

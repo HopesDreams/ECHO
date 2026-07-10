@@ -1,4 +1,4 @@
-#include "TcpSocket.h"
+#include "../include/TcpSocket.h"
 
 TcpClient::TcpClient(QObject *parent)
     : QObject{parent}

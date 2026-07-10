@@ -97,11 +97,9 @@ Rectangle {
 
     Component.onCompleted: {
         let items = ["iconButtonItemAnimationTime", "iconButtonItemIconSize", "iconButtonItemRadius", "iconButtonItemBackgroundColor", "iconButtonItemBackgroundHoverColor", "iconButtonItemIconColor", "iconButtonItemIconFontFamily", "iconButtonItemIconHoverColor"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items)
-                if (iconButtonItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
-                    iconButtonItem[items[item]] = iconButtonItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
-        }
+        for (let item in items)
+            if (iconButtonItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                iconButtonItem[items[item]] = iconButtonItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {

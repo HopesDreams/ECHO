@@ -1,7 +1,7 @@
 import QtCore
 import QtQuick
 import com.xml
-import "qrc:/"
+import ECHO
 
 WindowItem {
     id: main
@@ -14,9 +14,9 @@ WindowItem {
     Loader {
         id: mainLoader
         anchors.horizontalCenter: parent.horizontalCenter
-        y: userInformation.value("uid", "") === "" ? parent.height / 2 - height : main.height / 3
-        width: userInformation.value("uid", "") === "" ? 284 : main.width - 96
-        height: userInformation.value("uid", "") === "" ? 48 : main.height - y
+        y: main.pageSelectIndex === 0 ? parent.height / 2 - height : parent.height / 3
+        width: main.pageSelectIndex === 0 ? 284 : parent.width - 96
+        height: main.pageSelectIndex === 0 ? 48 : parent.height / 3 * 2
         source: "qrc:/" + main.pageSelectValue[pageSelectIndex]
     }
 
@@ -30,15 +30,6 @@ WindowItem {
         linkItemAnimationTime: 100
         function linkItemClick() {
             if (main.pageSelectIndex > 0) main.pageSelectIndex--
-            switch (main.pageSelectIndex) {
-                case 0:
-                    mainLoader.y = parent.height / 2 - height
-                    mainLoader.width = 284
-                    mainLoader.height = 48
-                    break;
-                default:
-                    break;
-            }
         }
         anchors {
             left: parent.left
@@ -60,15 +51,6 @@ WindowItem {
         linkItemAnimationTime: 100
         function linkItemClick() {
             if (main.pageSelectIndex < main.pageSelectValue.length - 1) main.pageSelectIndex++
-            switch (main.pageSelectIndex) {
-                case 1:
-                    mainLoader.y = main.height / 3
-                    mainLoader.width = main.width - 96
-                    mainLoader.height = main.height - mainLoader.y
-                    break;
-                default:
-                    break;
-            }
         }
         anchors {
             right: parent.right
@@ -84,6 +66,7 @@ WindowItem {
         id: userInformation
         category: "userInformation"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userInformation.conf"
+        property string hash
         property string src
         property string uid
         property string userName
@@ -96,13 +79,12 @@ WindowItem {
 
     Component.onCompleted: {
         let items = ["main", "mainLoader", "previousLink", "nextLink"]
-        if (userSetting.value("themePackagePath", "") !== "")
-            for (let item in items) {
-                let xml = mainXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
-                for (let style in xml) {
-                    idMap[items[item]][xml[style][0]] = xml[style][1]
-                }
+        for (let item in items) {
+            let xml = mainXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            for (let style in xml) {
+                idMap[items[item]][xml[style][0]] = xml[style][1]
             }
+        }
     }
 
     Settings {

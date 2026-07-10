@@ -1,6 +1,6 @@
 import QtCore
 import com.xml
-import "qrc:/"
+import ECHO
 
 ComboBoxItem {
     id: languageSelect
@@ -15,6 +15,14 @@ ComboBoxItem {
     comboBoxItemTextColor: "#222"
     comboBoxItemTextSelectColor: "#444"
     function comboBoxItemClick() {
+        let items = ["languageSelect"]
+        for (let item in items) {
+            let xml = languageSelectXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            for (let style in xml) {
+                idMap[items[item]][xml[style][0]] = xml[style][1]
+            }
+        }
+
         userSetting.setValue("language", comboBoxItemIndex)
         userSetting.sync()
         switchLanguage.switchLanguage(comboBoxItemIndex)

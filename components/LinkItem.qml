@@ -54,11 +54,9 @@ Text {
 
     Component.onCompleted: {
         let items = ["linkItemAnimationTime", "linkItemSize", "linkItemColor", "linkItemHoverColor"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items)
-                if (linkItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
-                    linkItem[items[item]] = linkItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
-        }
+        for (let item in items)
+            if (linkItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                linkItem[items[item]] = linkItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {

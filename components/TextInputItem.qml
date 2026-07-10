@@ -52,11 +52,9 @@ Rectangle {
 
     Component.onCompleted: {
         let items = ["textInputItemLabelSize", "textInputItemRadius", "textInputItemBackgroundColor", "textInputItemDefaultBorderColor", "textInputItemFocusBorderColor", "textInputItemLabelColor", "textInputItemPlaceholderColor"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items)
-                if (textInputItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
-                    textInputItem[items[item]] = textInputItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
-        }
+        for (let item in items)
+            if (textInputItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                textInputItem[items[item]] = textInputItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {

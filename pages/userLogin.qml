@@ -1,9 +1,8 @@
 import QtCore
 import QtQuick
 import com.tcpsocket
-import com.sha256
 import com.xml
-import "qrc:/"
+import ECHO
 
 Rectangle {
     id: userLogin
@@ -13,7 +12,7 @@ Rectangle {
     property int alterItemPauseTime: 150
     property int alterItemRadius: 8
     property string alterItemBackgroundColor: "#888"
-    property string alterItemLabelColor: userLogin.alterItemLabelColor
+    property string alterItemLabelColor: "#222"
     color: "transparent"
     TcpSocket {
         id: loginTcpSocket
@@ -23,7 +22,7 @@ Rectangle {
         onMessageReceived: (message)=> {
             switch (message[1]) {
             // 0：测试连接；
-            // 5：登录请求（密码经 [x = (SHA256 y) xor y] 加密）
+            // 5：登录请求（向服务端发送 userInformation.hash）
                 case '0':
                     Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
                         alterItemAnimationTime: userLogin.alterItemAnimationTime,
@@ -34,7 +33,7 @@ Rectangle {
                         alterItemLabelColor: userLogin.alterItemLabelColor,
                         alterItemLabelText: qsTr("连接成功")
                     });
-                    sendMessage('5', loginUserInput.textInput.text + "?" + sha256.stringXor(sha256.getSHA256(loginPasswordInput.textInput.text), loginPasswordInput.textInput.text))
+                    sendMessage('5', userInformation.value("hash"))
                     break
                 case '5':
                     Qt.createComponent("/AlterItem.qml").createObject(userLogin, {
@@ -154,18 +153,18 @@ Rectangle {
             })
             if (loginSrcInput.textInput.length === 0) {
                 loginSrcInput.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入服务地址"
+                alterObject.alterItemLabelText = qsTr("请输入服务地址")
             } else if (!new RegExp(/(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})|(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+|([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}):(6553[0-5]|s|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[0-5][0-9]{4}|[0-9]{1,4})/).test(loginSrcInput.textInput.text)) {
                 loginSrcInput.textInput.focus = true
-                alterObject.alterItemLabelText = "服务地址格式异常"
+                alterObject.alterItemLabelText = qsTr("服务地址格式异常")
             } else if (loginUserInput.textInput.length === 0) {
                 loginUserInput.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入账户"
+                alterObject.alterItemLabelText = qsTr("请输入账户")
             } else if (loginPasswordInput.textInput.length === 0) {
                 loginPasswordInput.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入密码"
+                alterObject.alterItemLabelText = qsTr("请输入密码")
             } else {
-                alterObject.alterItemLabelText = "连接中"
+                alterObject.alterItemLabelText = qsTr("连接中")
                 let loginSrcTextArray = loginSrcInput.textInput.text.split(":")
                 let loginTcpSocketHost = ""
                 for (let i = 0; i < loginSrcTextArray.length - 1; i++) loginTcpSocketHost += loginSrcTextArray[i]
@@ -183,14 +182,11 @@ Rectangle {
         id: userInformation
         category: "userInformation"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userInformation.conf"
+        property string hash
         property string src
         property string uid
         property string userName
         property string headImagePath
-    }
-
-    SHA256 {
-        id: sha256
     }
 
     XML {
@@ -200,17 +196,15 @@ Rectangle {
     Component.onCompleted: {
         let items = ["userLogin", "loginSrcInput", "loginUserInput", "loginPasswordInput", "loginButton"]
         let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items) {
-                let xml = userLoginXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
-                for (let style in xml) {
-                    idMap[items[item]][xml[style][0]] = xml[style][1]
-                }
+        for (let item in items) {
+            let xml = userLoginXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            for (let style in xml) {
+                idMap[items[item]][xml[style][0]] = xml[style][1]
             }
-            for (let alterItem in alterItems)
-            if (userLoginXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem]) !== "")
-                userLogin[alterItems[alterItem]] = userLoginXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem])
         }
+        for (let alterItem in alterItems)
+        if (userLoginXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
+            userLogin[alterItems[alterItem]] = userLoginXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
     }
 
     Settings {

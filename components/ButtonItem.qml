@@ -84,11 +84,9 @@ Rectangle {
 
     Component.onCompleted: {
         let items = ["buttonItemAnimationTime", "buttonItemLabelSize", "buttonItemRadius", "buttonItemBackgroundColor", "buttonItemBackgroundHoverColor", "buttonItemLabelColor", "buttonItemLabelHoverColor"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items)
-                if (buttonItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item]) !== "")
-                    buttonItem[items[item]] = buttonItemXML.getXmlByAttribute(userSetting.value("themePackagePath"), items[item])
-        }
+        for (let item in items)
+            if (buttonItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                buttonItem[items[item]] = buttonItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {

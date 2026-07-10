@@ -2,7 +2,7 @@ import QtCore
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import com.xml
-import "qrc:/"
+import ECHO
 
 Window {
     id: dialogWindow
@@ -79,13 +79,12 @@ Window {
 
     Component.onCompleted: {
         let items = ["dialogWindow", "dialogWindowShadow", "dialogWindowBackground", "dialogWindowTopMenu", "quited"]
-        if (userSetting.value("themePackagePath", "") !== "")
-            for (let item in items) {
-                let xml = dialogWindowItemXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
-                for (let style in xml) {
-                    idMap[items[item]][xml[style][0]] = xml[style][1]
-                }
+        for (let item in items) {
+            let xml = dialogWindowItemXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            for (let style in xml) {
+                idMap[items[item]][xml[style][0]] = xml[style][1]
             }
+        }
     }
 
     Settings {

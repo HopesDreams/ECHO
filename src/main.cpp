@@ -5,10 +5,10 @@
 #include <QQmlContext>
 #include <QSettings>
 
-#include "TcpSocket.h"
-#include "SHA256.h"
-#include "Switchlanguage.h"
-#include "XML.h"
+#include "../include/TcpSocket.h"
+#include "../include/Switchlanguage.h"
+#include "../include/XML.h"
+#include "../include/HASH.h"
 
 int main(int argc, char *argv[])
 {
@@ -24,7 +24,6 @@ int main(int argc, char *argv[])
     app.setFont(notoSansCJKJP);
 
     qmlRegisterType<TcpClient>("com.tcpsocket", 1, 0, "TcpSocket");
-    qmlRegisterType<SHA256>("com.sha256", 1, 0, "SHA256");
     qmlRegisterType<XML>("com.xml", 1, 0, "XML");
 
     app.setOrganizationName("ECHO");
@@ -32,6 +31,9 @@ int main(int argc, char *argv[])
 
     SwitchLanguage *switchLanguage = new SwitchLanguage(&app, &engine);
     engine.rootContext()->setContextProperty("switchLanguage", switchLanguage);
+
+    HASH *hash = new HASH();
+    engine.rootContext()->setContextProperty("HASH", hash);
 
     QSettings userSetting(QCoreApplication::applicationDirPath() + "/config/userSetting.conf", QSettings::IniFormat);
     switchLanguage->switchLanguage(userSetting.value("userSetting/language", 0).toInt());

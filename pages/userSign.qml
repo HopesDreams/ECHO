@@ -1,9 +1,8 @@
 import QtCore
 import QtQuick
 import com.tcpsocket
-import com.sha256
 import com.xml
-import "qrc:/"
+import ECHO
 
 Rectangle {
     id: userSign
@@ -13,7 +12,7 @@ Rectangle {
     property int alterItemPauseTime: 150
     property int alterItemRadius: 8
     property string alterItemBackgroundColor: "#888"
-    property string alterItemLabelColor: userSign.alterItemLabelColor
+    property string alterItemLabelColor: "#222"
     color: "transparent"
     TcpSocket {
         id: signTcpSocket
@@ -35,7 +34,7 @@ Rectangle {
             switch (message[1]) {
             // 0：测试连接；
             // 1：判断是否需要邮箱验证
-            // 2：注册请求（密码经 [x = (SHA256 y) xor y] 加密）
+            // 2：注册请求（密码经 argon2id + 随机 salt 后，存入 userInformation.hash）
             // 3：请求验证码
             // 4：确认验证码
                 case '0':
@@ -51,7 +50,9 @@ Rectangle {
                     sendMessage('1', "Email verify.")
                     break
                 case '1':
-                    sendMessage('2', sha256.stringXor(sha256.getSHA256(signPasswordInput.textInput.text), signPasswordInput.textInput.text))
+                    let hash = HASH.getHash(HASH.hashPassword(signPasswordInput.textInput.text))
+                    userInformation.setValue("hash", hash)
+                    sendMessage('2', hash)
                     break
                 case '2':
                     Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
@@ -195,23 +196,23 @@ Rectangle {
             })
             if (signSrcInput.textInput.length === 0) {
                 signSrcInput.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入服务地址"
+                alterObject.alterItemLabelText = qsTr("请输入服务地址")
             } else if (!new RegExp(/(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})|(([1-9a-zA-Z]+-*)+\.)+[a-zA-Z]+|([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}):(6553[0-5]|s|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[0-5][0-9]{4}|[0-9]{1,4})/).test(signSrcInput.textInput.text)) {
                 signSrcInput.textInput.focus = true
-                alterObject.alterItemLabelText = "服务地址格式异常"
+                alterObject.alterItemLabelText = qsTr("服务地址格式异常")
             } else if (signPasswordInput.textInput.length === 0) {
                 signPasswordInput.textInput.focus = true
-                alterObject.alterItemLabelText = "请输入密码"
+                alterObject.alterItemLabelText = qsTr("请输入密码")
             } else if (signPasswordInputRepeat.textInput.length === 0) {
                 signPasswordInputRepeat.textInput.focus = true
-                alterObject.alterItemLabelText = "请确认密码"
+                alterObject.alterItemLabelText = qsTr("请确认密码")
             } else if (signPasswordInput.textInput.text !== signPasswordInputRepeat.textInput.text) {
                 signPasswordInput.textInput.text = ""
                 signPasswordInputRepeat.textInput.text = ""
                 signPasswordInput.textInput.focus = true
-                alterObject.alterItemLabelText = "密码须一致"
+                alterObject.alterItemLabelText = qsTr("密码须一致")
             } else {
-                alterObject.alterItemLabelText = "连接中"
+                alterObject.alterItemLabelText = qsTr("连接中")
                 let signSrcTextArray = signSrcInput.textInput.text.split(":")
                 let signTcpSocketHost = ""
                 for (let i = 0; i < signSrcTextArray.length - 1; i++) signTcpSocketHost += signSrcTextArray[i]
@@ -229,14 +230,11 @@ Rectangle {
         id: userInformation
         category: "userInformation"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userInformation.conf"
+        property string hash
         property string src
         property string uid
         property string userName
         property string headImagePath
-    }
-
-    SHA256 {
-        id: sha256
     }
 
     XML {
@@ -246,17 +244,15 @@ Rectangle {
     Component.onCompleted: {
         let items = ["userSign", "signSrcInput", "signPasswordInput", "signPasswordInputRepeat", "signButton"]
         let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
-        if (userSetting.value("themePackagePath", "") !== "") {
-            for (let item in items) {
-                let xml = userSignXML.getXmlByTagName(userSetting.value("themePackagePath"), items[item])
-                for (let style in xml) {
-                    idMap[items[item]][xml[style][0]] = xml[style][1]
-                }
+        for (let item in items) {
+            let xml = userSignXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            for (let style in xml) {
+                idMap[items[item]][xml[style][0]] = xml[style][1]
             }
-            for (let alterItem in alterItems)
-            if (userSignXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem]) !== "")
-                userSign[alterItems[alterItem]] = userSignXML.getXmlByAttribute(userSetting.value("themePackagePath"), alterItems[alterItem])
         }
+        for (let alterItem in alterItems)
+        if (userSignXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
+            userSign[alterItems[alterItem]] = userSignXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
     }
 
     Settings {
