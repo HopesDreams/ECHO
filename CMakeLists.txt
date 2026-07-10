@@ -9,50 +9,80 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Quick Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network)
+find_package(QT NAMES Qt6)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network LinguistTools Xml)
+
+include_directories(${PROJECT_SOURCE_DIR}/include)
+link_directories(${PROJECT_SOURCE_DIR}/lib)
 
 set(PROJECT_SOURCES
-    login.cpp
+    src/main.cpp
         qml.qrc
 )
 
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(keyChat
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
+set(TS_FILES
+    ${CMAKE_SOURCE_DIR}/languages/ECHO_zh_CN.ts
+    ${CMAKE_SOURCE_DIR}/languages/ECHO_zh_TW.ts
+)
 
+qt_add_translations(
+    ECHO TS_FILES ${TS_FILES}
+)
 
+qt_add_executable(ECHO
+    MANUAL_FINALIZATION
+    ${PROJECT_SOURCES}
+    include/TcpSocket.h src/TcpSocket.cpp
+    include/Switchlanguage.h src/Switchlanguage.cpp
+    include/XML.h src/XML.cpp
+    include/HASH.h src/HASH.cpp
+    resources.qrc
+    components/components.qrc
+    dialogWindows/dialogWindows.qrc
+    pages/pages.qrc
+    windows/windows.qrc
+)
 
+if (WIN32)
+    set(DLL_LIST
+        "${PROJECT_SOURCE_DIR}/bin/argon2.dll"
     )
-# Define target properties for Android with Qt 6 as:
-#    set_property(TARGET keyChat APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
-#                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
-else()
-    if(ANDROID)
-        add_library(keyChat SHARED
-            ${PROJECT_SOURCES}
+
+    foreach(dll ${DLL_LIST})
+        add_custom_command(
+            TARGET ECHO POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${dll}"
+                $<TARGET_FILE_DIR:ECHO>
         )
-# Define properties for Android with Qt 5 after find_package() calls as:
-#    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
-    else()
-        add_executable(keyChat
-          ${PROJECT_SOURCES}
-        )
-    endif()
+    endforeach()
 endif()
 
-target_link_libraries(keyChat
-  PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Network)
+qt_add_qml_module(ECHO
+    URI ECHO
+    QML_FILES
+        main.qml
+        components/AlterItem.qml
+        components/ButtonItem.qml
+        components/ComboBoxItem.qml
+        components/IconButtonItem.qml
+        components/LinkItem.qml
+        components/TextInputItem.qml
+        dialogWindows/EmailVerify.qml
+        pages/languageSelect.qml
+        pages/userLogin.qml
+        pages/userSign.qml
+        windows/DialogWindowItem.qml
+        windows/WindowItem.qml
+)
 
-# Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
-# If you are developing for iOS or macOS you should consider setting an
-# explicit, fixed bundle identifier manually though.
+target_link_libraries(ECHO
+  PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml argon2)
+
 if(${QT_VERSION} VERSION_LESS 6.1.0)
-  set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.keyChat)
+  set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.ECHO)
 endif()
-set_target_properties(keyChat PROPERTIES
+set_target_properties(ECHO PROPERTIES
     ${BUNDLE_ID_OPTION}
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
@@ -61,11 +91,11 @@ set_target_properties(keyChat PROPERTIES
 )
 
 include(GNUInstallDirs)
-install(TARGETS keyChat
+install(TARGETS ECHO
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
 if(QT_VERSION_MAJOR EQUAL 6)
-    qt_import_qml_plugins(keyChat)
-    qt_finalize_executable(keyChat)
+    qt_import_qml_plugins(ECHO)
+    qt_finalize_executable(ECHO)
 endif()

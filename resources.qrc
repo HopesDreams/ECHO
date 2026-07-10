@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/fonts">
+        <file>fonts/NotoSansCJK-Regular.ttc</file>
+        <file>fonts/0xProtoNerdFontMono-Regular.ttf</file>
+    </qresource>
+</RCC>
