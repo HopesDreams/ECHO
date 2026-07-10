@@ -22,7 +22,7 @@ ECHO ( ECHO Ciphers Hidden Ouroboros ) 是一款去中心化即时加密通讯�
 | Windows | [x] 支持 ||
 | Linux | [x] 支持 ||
 | BSD | [ ] 不支持 | 未经开发者测试，不确定实际兼容性。 |
-| Android | [x] 支持 | 请转到 Android 版仓库。 |
+| Android | [x] 支持 | 请转到 [Android](https://github.com/moondish/ECHO-Android) 版仓库。 |
 | IOS | [ ] 不支持 |
 | MacOS | [ ] 不支持 |
 
