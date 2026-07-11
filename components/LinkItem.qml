@@ -1,6 +1,5 @@
 import QtCore
 import QtQuick
-import com.xml
 
 Text {
     id: linkItem
@@ -48,15 +47,11 @@ Text {
         onClicked: linkItemClick()
     }
 
-    XML {
-        id: linkItemXML
-    }
-
     Component.onCompleted: {
         let items = ["linkItemAnimationTime", "linkItemSize", "linkItemColor", "linkItemHoverColor"]
         for (let item in items)
-            if (linkItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
-                linkItem[items[item]] = linkItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            if (XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                linkItem[items[item]] = XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {
@@ -64,6 +59,6 @@ Text {
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

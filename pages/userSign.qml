@@ -1,7 +1,6 @@
 import QtCore
 import QtQuick
 import com.tcpsocket
-import com.xml
 import ECHO
 
 Rectangle {
@@ -13,32 +12,22 @@ Rectangle {
     property int alterItemRadius: 8
     property string alterItemBackgroundColor: "#888"
     property string alterItemLabelColor: "#222"
+    property Window rootWindow: Window.window
     color: "transparent"
     TcpSocket {
         id: signTcpSocket
         onConnected: {
             sendMessage('0', "Connect test message.")
         }
-        onDisconnected: {
-            Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
-                alterItemAnimationTime: userSign.alterItemAnimationTime,
-                alterItemLabelSize: userSign.alterItemLabelSize,
-                alterItemPauseTime: userSign.alterItemPauseTime,
-                alterItemRadius: userSign.alterItemRadius,
-                alterItemBackgroundColor: userSign.alterItemBackgroundColor,
-                alterItemLabelColor: userSign.alterItemLabelColor,
-                alterItemLabelText: qsTr("连接断开")
-            })
-        }
         onMessageReceived: (message)=> {
             switch (message[1]) {
             // 0：测试连接；
             // 1：判断是否需要邮箱验证
-            // 2：注册请求（密码经 argon2id + 随机 salt 后，存入 userInformation.hash）
+            // 2：注册请求（密码经 argon2id，salt 为明文密码）
             // 3：请求验证码
             // 4：确认验证码
                 case '0':
-                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign.rootWindow, {
                         alterItemAnimationTime: userSign.alterItemAnimationTime,
                         alterItemLabelSize: userSign.alterItemLabelSize,
                         alterItemPauseTime: userSign.alterItemPauseTime,
@@ -50,26 +39,24 @@ Rectangle {
                     sendMessage('1', "Email verify.")
                     break
                 case '1':
-                    let hash = HASH.getHash(HASH.hashPassword(signPasswordInput.textInput.text))
-                    userInformation.setValue("hash", hash)
-                    sendMessage('2', hash)
+                    sendMessage('2', HASH.getHash(HASH.hashPassword(signPasswordInput.textInput.text, signPasswordInput.textInput.text)))
                     break
                 case '2':
-                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign.rootWindow, {
                         alterItemAnimationTime: userSign.alterItemAnimationTime,
                         alterItemLabelSize: userSign.alterItemLabelSize,
                         alterItemPauseTime: userSign.alterItemPauseTime,
                         alterItemRadius: userSign.alterItemRadius,
                         alterItemBackgroundColor: userSign.alterItemBackgroundColor,
                         alterItemLabelColor: userSign.alterItemLabelColor,
-                        alterItemLabelText: qsTr("注册成功，请妥善保存 UID")
+                        alterItemLabelText: qsTr("注册成功")
                     })
-                    userInformation.setValue("src", signSrcInput.textInput.text)
-                    userInformation.setValue("uid", message.substr(4))
-                    userInformation.sync()
+                    sqlite.insert("users", "uid, src", "'" + message.substr(4) + "', '" + signSrcInput.textInput.text + "'")
+                    disconnectFromHost();
+                    userSign.rootWindow.pageSelectIndex++;
                     break
                 case '4': {
-                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign.rootWindow, {
                         alterItemAnimationTime: userSign.alterItemAnimationTime,
                         alterItemLabelSize: userSign.alterItemLabelSize,
                         alterItemPauseTime: userSign.alterItemPauseTime,
@@ -113,7 +100,7 @@ Rectangle {
             }
         }
         onErrorOccurred: (error)=> {
-            Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+            Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign.rootWindow, {
                 alterItemLabelText: qsTr("连接异常"),
                 alterItemLabelSize: userSign.alterItemLabelSize,
                 alterItemRadius: userSign.alterItemRadius,
@@ -186,7 +173,7 @@ Rectangle {
         buttonItemLabelHoverColor: "#888"
         buttonItemLabelText: qsTr("注册")
         function buttonItemClick() {
-            let alterObject = Qt.createComponent("qrc:/AlterItem.qml").createObject(userSign, {
+            let alterObject = Qt.createComponent("qrc:/AlterItem.qml").createObject(Window.window, {
                 alterItemAnimationTime: userSign.alterItemAnimationTime,
                 alterItemLabelSize: userSign.alterItemLabelSize,
                 alterItemPauseTime: userSign.alterItemPauseTime,
@@ -226,33 +213,18 @@ Rectangle {
         height: 24 / 2 * 5
     }
 
-    Settings {
-        id: userInformation
-        category: "userInformation"
-        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userInformation.conf"
-        property string hash
-        property string src
-        property string uid
-        property string userName
-        property string headImagePath
-    }
-
-    XML {
-        id: userSignXML
-    }
-
     Component.onCompleted: {
         let items = ["userSign", "signSrcInput", "signPasswordInput", "signPasswordInputRepeat", "signButton"]
         let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
         for (let item in items) {
-            let xml = userSignXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            let xml = XML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
             for (let style in xml) {
                 idMap[items[item]][xml[style][0]] = xml[style][1]
             }
         }
         for (let alterItem in alterItems)
-        if (userSignXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
-            userSign[alterItems[alterItem]] = userSignXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
+        if (XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
+            userSign[alterItems[alterItem]] = XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
     }
 
     Settings {
@@ -260,6 +232,6 @@ Rectangle {
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

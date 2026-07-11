@@ -1,6 +1,5 @@
 import QtCore
 import QtQuick
-import com.xml
 import ECHO
 
 WindowItem {
@@ -9,7 +8,7 @@ WindowItem {
     property var idMap: ({main, mainLoader, previousLink, nextLink})
 
     property var pageSelectValue: ["languageSelect.qml", "userSign.qml", "userLogin.qml"]
-    property int pageSelectIndex: userInformation.value("uid", "") === "" ? 0 : 2
+    property int pageSelectIndex: parseInt(sqlite.select("users", "count(*)", "")[0][0]) > 0 ? 2 : 0
 
     Loader {
         id: mainLoader
@@ -62,25 +61,10 @@ WindowItem {
         font.bold: true
     }
 
-    Settings {
-        id: userInformation
-        category: "userInformation"
-        location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userInformation.conf"
-        property string hash
-        property string src
-        property string uid
-        property string userName
-        property string headImagePath
-    }
-
-    XML {
-        id: mainXML
-    }
-
     Component.onCompleted: {
         let items = ["main", "mainLoader", "previousLink", "nextLink"]
         for (let item in items) {
-            let xml = mainXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            let xml = XML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
             for (let style in xml) {
                 idMap[items[item]][xml[style][0]] = xml[style][1]
             }
@@ -92,6 +76,6 @@ WindowItem {
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

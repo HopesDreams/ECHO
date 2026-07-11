@@ -9,6 +9,7 @@
 #include "../include/Switchlanguage.h"
 #include "../include/XML.h"
 #include "../include/HASH.h"
+#include "../include/SQLite.h"
 
 int main(int argc, char *argv[])
 {
@@ -24,7 +25,6 @@ int main(int argc, char *argv[])
     app.setFont(notoSansCJKJP);
 
     qmlRegisterType<TcpClient>("com.tcpsocket", 1, 0, "TcpSocket");
-    qmlRegisterType<XML>("com.xml", 1, 0, "XML");
 
     app.setOrganizationName("ECHO");
     QQmlApplicationEngine engine;
@@ -32,8 +32,14 @@ int main(int argc, char *argv[])
     SwitchLanguage *switchLanguage = new SwitchLanguage(&app, &engine);
     engine.rootContext()->setContextProperty("switchLanguage", switchLanguage);
 
+    XML *xml = new XML();
+    engine.rootContext()->setContextProperty("XML", xml);
+
     HASH *hash = new HASH();
     engine.rootContext()->setContextProperty("HASH", hash);
+
+    SQLite *sqlite = new SQLite;
+    engine.rootContext()->setContextProperty("sqlite", sqlite);
 
     QSettings userSetting(QCoreApplication::applicationDirPath() + "/config/userSetting.conf", QSettings::IniFormat);
     switchLanguage->switchLanguage(userSetting.value("userSetting/language", 0).toInt());

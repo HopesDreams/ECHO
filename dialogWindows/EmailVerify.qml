@@ -1,6 +1,5 @@
 import QtCore
 import QtQuick
-import com.xml
 import ECHO
 
 DialogWindowItem {
@@ -73,7 +72,7 @@ DialogWindowItem {
             buttonItemLabelHoverColor: "#888"
             buttonItemLabelText: qsTr("获取验证码")
             function buttonItemClick() {
-                let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
+                let alterObject = Qt.createComponent("qrc:/AlterItem.qml").createObject(emailVerify, {
                     alterItemAnimationTime: emailVerify.alterItemAnimationTime,
                     alterItemLabelSize: emailVerify.alterItemLabelSize,
                     alterItemPauseTime: emailVerify.alterItemPauseTime,
@@ -113,7 +112,7 @@ DialogWindowItem {
         buttonItemLabelHoverColor: "#888"
         buttonItemLabelText: qsTr("注册")
         function buttonItemClick() {
-            let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
+            let alterObject = Qt.createComponent("qrc:/AlterItem.qml").createObject(emailVerify, {
                 alterItemAnimationTime: emailVerify.alterItemAnimationTime,
                 alterItemLabelSize: emailVerify.alterItemLabelSize,
                 alterItemPauseTime: emailVerify.alterItemPauseTime,
@@ -145,16 +144,16 @@ DialogWindowItem {
         let items = ["emailVerify", "emailInput", "emailVerifyGetArea", "emailVerifyCode", "emailVerifyGetButton", "emailVerifyButton"]
         let alterItems = ["alterItemAnimationTime", "alterItemLabelSize", "alterItemPauseTime", "alterItemRadius", "alterItemBackgroundColor", "alterItemLabelColor", "alterItemLabelText"]
         for (let item in items) {
-            let xml = emailVerifyXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            let xml = XML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
             for (let style in xml) {
                 idMap[items[item]][xml[style][0]] = xml[style][1]
             }
         }
         for (let alterItem in alterItems)
-        if (emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
-            emailVerify[alterItems[alterItem]] = emailVerifyXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
+        if (XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem]) !== "")
+            emailVerify[alterItems[alterItem]] = XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), alterItems[alterItem])
 
-        let alterObject = Qt.createComponent("/AlterItem.qml").createObject(emailVerify, {
+        let alterObject = Qt.createComponent("qrc:/AlterItem.qml").createObject(emailVerify, {
             alterItemAnimationTime: emailVerify.alterItemAnimationTime,
             alterItemLabelSize: emailVerify.alterItemLabelSize,
             alterItemPauseTime: emailVerify.alterItemPauseTime,
@@ -169,15 +168,11 @@ DialogWindowItem {
     property TextInputItem verifyCodeInput: emailVerifyCode
     property ButtonItem verifyCodeButton: emailVerifyGetButton
 
-    XML {
-        id: emailVerifyXML
-    }
-
     Settings {
         id: userSetting
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

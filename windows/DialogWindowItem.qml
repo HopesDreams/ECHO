@@ -1,7 +1,6 @@
 import QtCore
 import QtQuick
 import Qt5Compat.GraphicalEffects
-import com.xml
 import ECHO
 
 Window {
@@ -73,14 +72,10 @@ Window {
         }
     }
 
-    XML {
-        id: dialogWindowItemXML
-    }
-
     Component.onCompleted: {
         let items = ["dialogWindow", "dialogWindowShadow", "dialogWindowBackground", "dialogWindowTopMenu", "quited"]
         for (let item in items) {
-            let xml = dialogWindowItemXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            let xml = XML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
             for (let style in xml) {
                 idMap[items[item]][xml[style][0]] = xml[style][1]
             }
@@ -92,6 +87,6 @@ Window {
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

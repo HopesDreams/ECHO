@@ -1,6 +1,5 @@
 import QtCore
 import QtQuick
-import com.xml
 
 Rectangle {
     id: comboBoxItem
@@ -25,7 +24,7 @@ Rectangle {
             left: parent.left
             right: parent.right
         }
-        height: comboBoxItem.height * comboBoxItem.comboBoxItemLength
+        height: comboBoxItem.height * (comboBoxItem.models.length < comboBoxItem.comboBoxItemLength ? comboBoxItem.models.length : comboBoxItem.comboBoxItemLength)
         clip: true
         model: comboBoxItem.models.length
         delegate: Rectangle {
@@ -64,6 +63,7 @@ Rectangle {
 
     MouseArea {
         id: comboBoxItemonExitedMouseArea
+        visible: comboBoxItemListView.visible
         width: parent.width
         height: parent.height + comboBoxItemListView.height
         hoverEnabled: true
@@ -75,18 +75,15 @@ Rectangle {
         id: comboBoxItemClickedMouseArea
         anchors.fill: parent
         propagateComposedEvents: true
-        onClicked: comboBoxItemListView.visible = true
-    }
-
-    XML {
-        id: comboBoxItemXML
+        onClicked: if (comboBoxItem.models.length !== 1 || comboBoxItem.models[0] !== "")
+            comboBoxItemListView.visible = true
     }
 
     Component.onCompleted: {
         let items = ["comboBoxItemFontSize", "comboBoxItemRadius", "comboBoxItemBackgroundColor", "comboBoxItemBackgroundSelectColor", "comboBoxItemTextColor", "comboBoxItemTextSelectColor"]
         for (let item in items)
-            if (comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
-                comboBoxItem[items[item]] = comboBoxItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            if (XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                comboBoxItem[items[item]] = XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {
@@ -94,6 +91,6 @@ Rectangle {
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

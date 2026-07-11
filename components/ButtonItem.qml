@@ -1,6 +1,5 @@
 import QtCore
 import QtQuick
-import com.xml
 
 Rectangle {
     id: buttonItem
@@ -78,15 +77,11 @@ Rectangle {
         onClicked: buttonItemClick()
     }
 
-    XML {
-        id: buttonItemXML
-    }
-
     Component.onCompleted: {
         let items = ["buttonItemAnimationTime", "buttonItemLabelSize", "buttonItemRadius", "buttonItemBackgroundColor", "buttonItemBackgroundHoverColor", "buttonItemLabelColor", "buttonItemLabelHoverColor"]
         for (let item in items)
-            if (buttonItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
-                buttonItem[items[item]] = buttonItemXML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            if (XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item]) !== "")
+                buttonItem[items[item]] = XML.getXmlByAttribute(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
     }
 
     Settings {
@@ -94,6 +89,6 @@ Rectangle {
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

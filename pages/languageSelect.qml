@@ -1,5 +1,5 @@
 import QtCore
-import com.xml
+import QtQuick
 import ECHO
 
 ComboBoxItem {
@@ -17,7 +17,7 @@ ComboBoxItem {
     function comboBoxItemClick() {
         let items = ["languageSelect"]
         for (let item in items) {
-            let xml = languageSelectXML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
+            let xml = XML.getXmlByTagName(userSetting.value("themePackagePath", userSetting.themePackagePath), items[item])
             for (let style in xml) {
                 idMap[items[item]][xml[style][0]] = xml[style][1]
             }
@@ -28,15 +28,11 @@ ComboBoxItem {
         switchLanguage.switchLanguage(comboBoxItemIndex)
     }
 
-    XML {
-        id: languageSelectXML
-    }
-
     Settings {
         id: userSetting
         category: "userSetting"
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
-        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackage/Default.xml"
+        property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
     }
 }

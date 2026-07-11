@@ -19,9 +19,9 @@ QString HASH::getHash(const QString &hashPassword) {
     return result;
 }
 
-QString HASH::hashPassword(const QString &password, argon2_type mode) {
+QString HASH::hashPassword(const QString &password, QString salt, argon2_type mode) {
     QByteArray passwordBytes = password.toUtf8();
-    QByteArray salt = generateSalt(saltLength);
+    if (salt == "") salt = generateSalt(saltLength);
 
     const size_t encodeBufferLength = argon2_encodedlen(
         tCost, mCost, parallelism,

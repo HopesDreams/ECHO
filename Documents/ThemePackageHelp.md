@@ -126,6 +126,20 @@
 | `comboBoxItemTextColor` | `string` | 下拉列表文本颜色。 |
 | `comboBoxItemTextSelectColor` | `string` | 下拉列表选中项文本颜色。 |
 
+#### 下拉文本输入框控件：/components/ComboTextInputItem
+
+| 标识符 | 数据类型 | 描述 |
+| :--- | :--- | :--- |
+| `comboTextInputItemLabelSize` | `int` | 输入框文本尺寸。 |
+| `comboTextInputItemRadius` | `int` | 输入框圆角尺寸。 |
+| `comboTextInputItemBackgroundColor` | `string` | 输入框背景颜色。 |
+| `comboTextInputItemBackgroundSelectColor` | `string` | 下拉列表选中项背景颜色。 |
+| `comboTextInputItemDefaultBorderColor` | `string` | 未选中时的输入框边框颜色。 |
+| `comboTextInputItemFocusBorderColor` | `string` | 选中时的输入框边框颜色。 |
+| `comboTextInputItemLabelColor` | `string` | 输入框文本颜色。 |
+| `comboTextInputItemLabelSelectColor` | `string` | 下拉列表选中项文本颜色。 |
+| `comboTextInputItemPlaceholderColor` | `string` | 输入框提示文本颜色。 |
+
 #### 图标按钮控件：/components/IconButtonItem
 
 | 标识符 | 数据类型 | 描述 |

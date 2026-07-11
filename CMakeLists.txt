@@ -10,10 +10,15 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(QT NAMES Qt6)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network LinguistTools Xml)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network LinguistTools Xml Sql)
 
 include_directories(${PROJECT_SOURCE_DIR}/include)
 link_directories(${PROJECT_SOURCE_DIR}/lib)
+
+file(MAKE_DIRECTORY
+    ${CMAKE_BINARY_DIR}/databases
+    ${CMAKE_BINARY_DIR}/themePackages
+)
 
 set(PROJECT_SOURCES
     src/main.cpp
@@ -36,6 +41,7 @@ qt_add_executable(ECHO
     include/Switchlanguage.h src/Switchlanguage.cpp
     include/XML.h src/XML.cpp
     include/HASH.h src/HASH.cpp
+    include/SQLite.h src/SQLite.cpp
     resources.qrc
     components/components.qrc
     dialogWindows/dialogWindows.qrc
@@ -65,6 +71,7 @@ qt_add_qml_module(ECHO
         components/AlterItem.qml
         components/ButtonItem.qml
         components/ComboBoxItem.qml
+        components/ComboTextInputItem.qml
         components/IconButtonItem.qml
         components/LinkItem.qml
         components/TextInputItem.qml
@@ -77,7 +84,7 @@ qt_add_qml_module(ECHO
 )
 
 target_link_libraries(ECHO
-  PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml argon2)
+  PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml Qt${QT_VERSION_MAJOR}::Sql argon2)
 
 if(${QT_VERSION} VERSION_LESS 6.1.0)
   set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.ECHO)

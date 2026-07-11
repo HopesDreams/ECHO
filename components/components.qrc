@@ -6,5 +6,6 @@
         <file>IconButtonItem.qml</file>
         <file>LinkItem.qml</file>
         <file>TextInputItem.qml</file>
+        <file>ComboTextInputItem.qml</file>
     </qresource>
 </RCC>

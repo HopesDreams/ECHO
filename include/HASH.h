@@ -28,7 +28,7 @@ public:
 public slots:
     QByteArray generateSalt(uint32_t length);
     QString getHash(const QString &hashPassword);
-    QString hashPassword(const QString &password, ::argon2_type mode = ::Argon2_id);
+    QString hashPassword(const QString &password, QString salt = "", ::argon2_type mode = ::Argon2_id);
     bool verifyPassword(const QString &password, const QString &encodeHash);
     QString stringXor(const QString &string1, const QString &string2);
 };
