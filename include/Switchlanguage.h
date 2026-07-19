@@ -9,10 +9,13 @@
 class SwitchLanguage : public QObject
 {
     Q_OBJECT
+
 public:
     explicit SwitchLanguage(QGuiApplication *app, QQmlApplicationEngine *engine, QObject *parent = nullptr);
+
 public slots:
     void switchLanguage(int languageIndex);
+
 private:
     QGuiApplication *app;
     QQmlApplicationEngine *engine;

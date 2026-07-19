@@ -136,79 +136,79 @@
     </message>
 </context>
 <context>
-    <name>userSign</name>
+    <name>userRegister</name>
     <message>
-        <location filename="../pages/userSign.qml" line="31"/>
+        <location filename="../pages/userRegister.qml" line="31"/>
         <source>连接断开</source>
         <translation type="unfinished">连接断开</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="49"/>
+        <location filename="../pages/userRegister.qml" line="49"/>
         <source>连接成功</source>
         <translation type="unfinished">连接成功</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="64"/>
+        <location filename="../pages/userRegister.qml" line="64"/>
         <source>注册成功，请妥善保存 UID</source>
         <translation type="unfinished">注册成功，请妥善保存 UID</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="78"/>
+        <location filename="../pages/userRegister.qml" line="78"/>
         <source>验证码错误</source>
         <translation type="unfinished">验证码错误</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="116"/>
+        <location filename="../pages/userRegister.qml" line="116"/>
         <source>连接异常</source>
         <translation type="unfinished">连接异常</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="135"/>
+        <location filename="../pages/userRegister.qml" line="135"/>
         <source>于此键入服务地址</source>
         <translation type="unfinished">于此键入服务地址</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="152"/>
+        <location filename="../pages/userRegister.qml" line="152"/>
         <source>于此键入密码</source>
         <translation type="unfinished">于此键入密码</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="169"/>
+        <location filename="../pages/userRegister.qml" line="169"/>
         <source>于此确认密码</source>
         <translation type="unfinished">于此确认密码</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="186"/>
+        <location filename="../pages/userRegister.qml" line="186"/>
         <source>注册</source>
         <translation type="unfinished">注册</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="198"/>
+        <location filename="../pages/userRegister.qml" line="198"/>
         <source>请输入服务地址</source>
         <translation type="unfinished">请输入服务地址</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="201"/>
+        <location filename="../pages/userRegister.qml" line="201"/>
         <source>服务地址格式异常</source>
         <translation type="unfinished">服务地址格式异常</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="204"/>
+        <location filename="../pages/userRegister.qml" line="204"/>
         <source>请输入密码</source>
         <translation type="unfinished">请输入密码</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="207"/>
+        <location filename="../pages/userRegister.qml" line="207"/>
         <source>请确认密码</source>
         <translation type="unfinished">请确认密码</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="212"/>
+        <location filename="../pages/userRegister.qml" line="212"/>
         <source>密码须一致</source>
         <translation type="unfinished">密码须一致</translation>
     </message>
     <message>
-        <location filename="../pages/userSign.qml" line="214"/>
+        <location filename="../pages/userRegister.qml" line="214"/>
         <source>连接中</source>
         <translation type="unfinished">连接中</translation>
     </message>

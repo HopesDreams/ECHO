@@ -1,14 +1,15 @@
 import QtCore
 import QtQuick
 import ECHO
+import com.systemtrayicon
 
 WindowItem {
     id: main
 
     property var idMap: ({main, mainLoader, previousLink, nextLink})
 
-    property var pageSelectValue: ["languageSelect.qml", "userSign.qml", "userLogin.qml"]
-    property int pageSelectIndex: parseInt(sqlite.select("users", "count(*)", "")[0][0]) > 0 ? 2 : 0
+    property var pageSelectValue: ["languageSelect.qml", "userRegister.qml", "userLogin.qml"]
+    property int pageSelectIndex: parseInt(Sqlite.select("users", ["COUNT(*)"])[0][0]) > 0 ? 2 : 0
 
     Loader {
         id: mainLoader
@@ -77,5 +78,13 @@ WindowItem {
         location: "file:///" + appDirPath.replace(/\\/g, "/") + "/config/userSetting.conf"
         property int language: 0
         property string themePackagePath: appDirPath.replace(/\\/g, "/") + "/themePackages/Default.xml"
+    }
+
+    SystemTrayIcon {
+        id: systemTrayIcon
+
+        Component.onCompleted: if (setup()) show()
+
+        onShowWindow: main.visible = true
     }
 }

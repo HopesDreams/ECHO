@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(QT NAMES Qt6)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network LinguistTools Xml Sql)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Quick Network LinguistTools Xml Sql Widgets Gui)
 
 include_directories(${PROJECT_SOURCE_DIR}/include)
 link_directories(${PROJECT_SOURCE_DIR}/lib)
@@ -37,11 +37,13 @@ qt_add_translations(
 qt_add_executable(ECHO
     MANUAL_FINALIZATION
     ${PROJECT_SOURCES}
-    include/TcpSocket.h src/TcpSocket.cpp
+    include/TcpClient.h src/TcpClient.cpp
     include/Switchlanguage.h src/Switchlanguage.cpp
     include/XML.h src/XML.cpp
     include/HASH.h src/HASH.cpp
     include/SQLite.h src/SQLite.cpp
+    include/SystemTrayIcon.h src/SystemTrayIcon.cpp
+    include/JSON.h src/JSON.cpp
     resources.qrc
     components/components.qrc
     dialogWindows/dialogWindows.qrc
@@ -78,13 +80,13 @@ qt_add_qml_module(ECHO
         dialogWindows/EmailVerify.qml
         pages/languageSelect.qml
         pages/userLogin.qml
-        pages/userSign.qml
+        pages/userRegister.qml
         windows/DialogWindowItem.qml
         windows/WindowItem.qml
 )
 
 target_link_libraries(ECHO
-  PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml Qt${QT_VERSION_MAJOR}::Sql argon2)
+  PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml Qt${QT_VERSION_MAJOR}::Sql Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui argon2)
 
 if(${QT_VERSION} VERSION_LESS 6.1.0)
   set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.ECHO)

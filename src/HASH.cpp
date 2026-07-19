@@ -18,14 +18,24 @@ QString HASH::getHash(const QString &hashPassword) {
     if (parts.size() >= 5) result = parts[4];
     return result;
 }
-
-QString HASH::hashPassword(const QString &password, QString salt, argon2_type mode) {
+#include <QDebug>
+QString HASH::hashPassword(const QString &password, const QString &salt, argon2_type mode) {
     QByteArray passwordBytes = password.toUtf8();
-    if (salt == "") salt = generateSalt(saltLength);
+    QByteArray saltByteArray;
+    if (salt.isEmpty()) saltByteArray = generateSalt(saltLength);
+    else saltByteArray = salt.toUtf8();
+
+    if (saltByteArray.size() < 8) {
+        int saltByteArraySize = saltByteArray.size();
+        for (int i = 0; i < saltByteArray.size(); i++) {
+            saltByteArray.append(saltByteArray.at(i));
+            if (++saltByteArraySize >= 8) break;
+        }
+    }
 
     const size_t encodeBufferLength = argon2_encodedlen(
         tCost, mCost, parallelism,
-        saltLength, hashLength, static_cast<argon2_type>(mode)
+        saltByteArray.size(), hashLength, static_cast<argon2_type>(mode)
     );
     char* encoded = new char[encodeBufferLength]{};
 
@@ -34,7 +44,7 @@ QString HASH::hashPassword(const QString &password, QString salt, argon2_type mo
         mCost,
         parallelism,
         passwordBytes.constData(), passwordBytes.size(),
-        salt.constData(), salt.size(),
+        saltByteArray.constData(), saltByteArray.size(),
         nullptr, hashLength,
         encoded, encodeBufferLength,
         static_cast<argon2_type>(mode),
@@ -48,7 +58,7 @@ QString HASH::hashPassword(const QString &password, QString salt, argon2_type mo
     return result;
 }
 
-bool HASH::verifyPassword(const QString &password, const QString &encodeHash) {
+bool HASH::verifyPassword(const QString &password, const QString &encodeHash, argon2_type mode) {
     QByteArray passwordBytes = password.toUtf8();
     QByteArray hashBuf = encodeHash.toUtf8();
 
@@ -56,7 +66,7 @@ bool HASH::verifyPassword(const QString &password, const QString &encodeHash) {
         hashBuf.constData(),
         passwordBytes.constData(),
         passwordBytes.size(),
-        Argon2_id
+        mode
     );
 
     return ret == ARGON2_OK;

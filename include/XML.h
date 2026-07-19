@@ -8,8 +8,10 @@
 class XML : public QObject
 {
     Q_OBJECT
+
 public:
     explicit XML(QObject *parent = nullptr);
+
 public slots:
     QList<QStringList> getXmlByTagName(const QString &path, const QString &tagName);
     QString getXmlByAttribute(const QString &path, const QString &attribute);

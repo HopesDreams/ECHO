@@ -11,8 +11,8 @@ DialogWindowItem {
     property int alterItemRadius: 8
     property string alterItemBackgroundColor: "#888"
     property string alterItemLabelColor: emailVerify.alterItemLabelColor
-    signal sendEmail()
-    signal verifyEmail()
+    signal emailVerifyCodeRequest()
+    signal emailVerifyRequest()
     signal closeVerify()
     function onClose() {
         closeVerify()
@@ -88,7 +88,7 @@ DialogWindowItem {
                     alterObject.alterItemLabelText = qsTr("电子邮箱格式异常")
                 } else {
                     alterObject.alterItemLabelText = qsTr("已请求验证码")
-                    emailVerify.sendEmail()
+                    emailVerify.emailVerifyCodeRequest()
                 }
             }
             x: 24 * 2
@@ -131,7 +131,7 @@ DialogWindowItem {
                 alterObject.alterItemLabelText = qsTr("请输入验证码")
             } else {
                 alterObject.alterItemLabelText = qsTr("已发送验证码")
-                emailVerify.verifyEmail()
+                emailVerify.emailVerifyRequest()
             }
         }
         x: 24 * 2

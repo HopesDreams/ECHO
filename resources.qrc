@@ -3,4 +3,7 @@
         <file>fonts/NotoSansCJK-Regular.ttc</file>
         <file>fonts/0xProtoNerdFontMono-Regular.ttf</file>
     </qresource>
+    <qresource prefix="/images">
+        <file>images/logo.png</file>
+    </qresource>
 </RCC>

@@ -2,6 +2,6 @@
     <qresource prefix="/">
         <file>languageSelect.qml</file>
         <file>userLogin.qml</file>
-        <file>userSign.qml</file>
+        <file>userRegister.qml</file>
     </qresource>
 </RCC>

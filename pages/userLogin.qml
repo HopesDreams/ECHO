@@ -1,6 +1,6 @@
 import QtCore
 import QtQuick
-import com.tcpsocket
+import com.tcpclient
 import ECHO
 
 Rectangle {
@@ -12,61 +12,57 @@ Rectangle {
     property int alterItemRadius: 8
     property string alterItemBackgroundColor: "#888"
     property string alterItemLabelColor: "#222"
+    property Window rootWindow: Window.window
     color: "transparent"
-    TcpSocket {
+    TcpClient {
         id: loginTcpSocket
+        property int connectTest: 0
+        property int loginRequest: 5
         onConnected: {
-            sendMessage('0', "Connect test message.");
+            sendMessage(1, connectTest)
+            loginButton.enabled = false
         }
-        onMessageReceived: (message)=> {
-            switch (message[1]) {
-            // 0：测试连接；
-            // 5：登录请求（向服务端发送 argon2id 后的密码，salt 为明文密码）
-                case '0':
-                    Qt.createComponent("qrc:/AlterItem.qml").createObject(Window.window, {
-                        alterItemAnimationTime: userLogin.alterItemAnimationTime,
+        onDisconnected: {
+            loginButton.enabled = true
+        }
+        onDataReceived: (frame)=> {
+            switch (getCommand(frame)) {
+            case connectTest:
+                let uid = loginUserInput.textInput.text
+                let password = HASH.getHash(HASH.hashPassword(loginPasswordInput.textInput.text, loginPasswordInput.textInput.text))
+                let jsonString = JSON.createJson([["uid", uid], ["password", password]])
+                sendMessage(1, loginRequest, jsonString)
+                break;
+            case loginRequest:
+                if (getJson(frame)[0][1] === "true") {
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userLogin.rootWindow, {
+                        alterItemLabelText: qsTr("登录成功"),
                         alterItemLabelSize: userLogin.alterItemLabelSize,
-                        alterItemPauseTime: userLogin.alterItemPauseTime,
                         alterItemRadius: userLogin.alterItemRadius,
                         alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
-                        alterItemLabelColor: userLogin.alterItemLabelColor,
-                        alterItemLabelText: qsTr("连接成功")
-                    });
-                    sendMessage('5', HASH.getHash(HASH.hashPassword(loginPasswordInput.textInput.text, loginPasswordInput.textInput.text)))
-                    break
-                case '5':
-                    Qt.createComponent("qrc:/AlterItem.qml").createObject(Window.window, {
                         alterItemAnimationTime: userLogin.alterItemAnimationTime,
-                        alterItemLabelSize: userLogin.alterItemLabelSize,
                         alterItemPauseTime: userLogin.alterItemPauseTime,
-                        alterItemRadius: userLogin.alterItemRadius,
-                        alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
-                        alterItemLabelColor: userLogin.alterItemLabelColor,
-                        alterItemLabelText: qsTr("登录成功")
+                        alterItemLabelColor: userLogin.alterItemLabelColor
                     })
-                    disconnectFromHost()
-                    break
-                case '6':
-                    Qt.createComponent("qrc:/AlterItem.qml").createObject(Window.window, {
-                        alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                } else {
+                    Qt.createComponent("qrc:/AlterItem.qml").createObject(userLogin.rootWindow, {
+                        alterItemLabelText: qsTr("UID 或密码错误"),
                         alterItemLabelSize: userLogin.alterItemLabelSize,
-                        alterItemPauseTime: userLogin.alterItemPauseTime,
                         alterItemRadius: userLogin.alterItemRadius,
                         alterItemBackgroundColor: userLogin.alterItemBackgroundColor,
-                        alterItemLabelColor: userLogin.alterItemLabelColor,
-                        alterItemLabelText: qsTr("登录失败")
+                        alterItemAnimationTime: userLogin.alterItemAnimationTime,
+                        alterItemPauseTime: userLogin.alterItemPauseTime,
+                        alterItemLabelColor: userLogin.alterItemLabelColor
                     })
-                    disconnectFromHost();
-                    loginSrcInput.textInput.text = ""
-                    loginUserInput.textInput.text = ""
-                    loginPasswordInput.textInput.text = ""
-                    break
-                default:
-                    break
+                }
+                disconnectFromHost()
+                break
+            default:
+                break;
             }
         }
         onErrorOccurred: (error)=> {
-            Qt.createComponent("qrc:/AlterItem.qml").createObject(Window.window, {
+            Qt.createComponent("qrc:/AlterItem.qml").createObject(userLogin.rootWindow, {
                 alterItemLabelText: qsTr("连接异常"),
                 alterItemLabelSize: userLogin.alterItemLabelSize,
                 alterItemRadius: userLogin.alterItemRadius,
@@ -75,6 +71,7 @@ Rectangle {
                 alterItemPauseTime: userLogin.alterItemPauseTime,
                 alterItemLabelColor: userLogin.alterItemLabelColor
             })
+            registerButton.enabled = true
         }
     }
     TextInputItem {
@@ -148,7 +145,7 @@ Rectangle {
         comboTextInputItemLength: 3
         models: {
             let results = [""]
-            let result = sqlite.select("users", "uid", "where src = '" + loginSrcInput.textInput.text + "'")
+            let result = Sqlite.select("users", ["uid"], "where src = ?", [loginSrcInput.textInput.text])
             if (result.length > 0) results.pop()
             for (let i = 0; i < result.length; i++) results.push(result[i][0])
             return results
@@ -178,7 +175,7 @@ Rectangle {
         comboTextInputItemLength: 3
         models: {
             let results = new Array
-            let result = sqlite.select("users", "DISTINCT src", "")
+            let result = Sqlite.select("users", ["DISTINCT src"])
             for (let i = 0; i < result.length; i++) results.push(result[i][0])
             return results
         }
@@ -195,7 +192,7 @@ Rectangle {
         }
         function onEdit() {
             let results = []
-            let result = sqlite.select("users", "uid", "where src = '" + loginSrcInput.textInput.text + "'")
+            let result = Sqlite.select("users", ["uid"], "where src = ?", [loginSrcInput.textInput.text])
             for (let i = 0; i < result.length; i++) results.push(result[i][0])
             loginUserInput.models = results
         }

@@ -13,6 +13,7 @@
 class HASH : public QObject
 {
     Q_OBJECT
+
 public:
     explicit HASH(QObject *parent = nullptr);
 
@@ -28,8 +29,8 @@ public:
 public slots:
     QByteArray generateSalt(uint32_t length);
     QString getHash(const QString &hashPassword);
-    QString hashPassword(const QString &password, QString salt = "", ::argon2_type mode = ::Argon2_id);
-    bool verifyPassword(const QString &password, const QString &encodeHash);
+    QString hashPassword(const QString &password, const QString &salt = NULL, ::argon2_type mode = ::Argon2_id);
+    bool verifyPassword(const QString &password, const QString &encodeHash, ::argon2_type mode = ::Argon2_id);
     QString stringXor(const QString &string1, const QString &string2);
 };
 

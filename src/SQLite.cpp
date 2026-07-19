@@ -23,11 +23,29 @@ void SQLite::initDatabase() {
     }
 }
 
-QList<QStringList> SQLite::select(const QString &table, const QString &field, const QString &condition) {
+QList<QStringList> SQLite::select(const QString &table, QStringList fields, const QString &condition, QStringList values) {
     QList<QStringList> results;
+    QStringList fieldList;
+    if (table == "users") fieldList = {"uid", "src", "name", "headImagePath", "COUNT(*)", "DISTINCT src"};
+
+    for (int i = 0; i < fields.length(); i++)
+        if (!fieldList.contains(fields[i])) return {};
+
     if (databaseOpened) {
         QSqlQuery sqlQuery(database);
-        sqlQuery.exec("SELECT " + field + " FROM " + table + " " + condition);
+
+        QString field;
+        if (fields.length() == 0) field = "*";
+        else field = fields[0];
+        for (int i = 1; i < fields.length(); i++) field += ", " + fields[i];
+
+        if (condition.isNull()) sqlQuery.prepare("SELECT " + field + " FROM " + table);
+        else {
+            sqlQuery.prepare("SELECT " + field + " FROM " + table + " " + condition);
+            for (int i = 0; i < values.length(); i++) sqlQuery.addBindValue(values[i]);
+        }
+        sqlQuery.exec();
+
         while (sqlQuery.next()) {
             QStringList result;
             for(int i = 0; i < sqlQuery.record().count(); i++) result.append(sqlQuery.value(i).toString());
@@ -37,9 +55,23 @@ QList<QStringList> SQLite::select(const QString &table, const QString &field, co
     return results;
 }
 
-void SQLite::insert(const QString &table, const QString &field, const QString &value) {
+void SQLite::insert(const QString &table, QStringList fields, QStringList values) {
+    QStringList fieldList;
+    if (table == "users") fieldList = {"uid", "src", "name", "headImagePath", "COUNT(*)", "DISTINCT src"};
+
+    for (int i = 0; i < fields.length(); i++)
+        if (!fieldList.contains(fields[i])) return;
+
     if (databaseOpened) {
         QSqlQuery sqlQuery(database);
-        sqlQuery.exec("INSERT INTO " + table + "(" + field + ") VALUES (" + value + ")");
+
+        QString field = fields[0];
+        QString value = "?";
+        for (int i = 1; i < fields.length(); i++) field += ", " + fields[i];
+        for (int i = 1; i < values.length(); i++) value += ", ?";
+
+        sqlQuery.prepare("INSERT INTO " + table + "(" + field + ") VALUES (" + value + ")");
+        for (int i = 0; i < values.length(); i++) sqlQuery.addBindValue(values[i]);
+        sqlQuery.exec();
     }
 }

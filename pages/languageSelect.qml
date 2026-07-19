@@ -25,7 +25,7 @@ ComboBoxItem {
 
         userSetting.setValue("language", comboBoxItemIndex)
         userSetting.sync()
-        switchLanguage.switchLanguage(comboBoxItemIndex)
+        SwitchLanguage.switchLanguage(comboBoxItemIndex)
     }
 
     Settings {

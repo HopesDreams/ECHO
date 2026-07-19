@@ -17,6 +17,9 @@ Window {
     visible: true
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
+    function onQuit() {
+        Qt.quit()
+    }
 
     DropShadow {
         id: windowShadow
@@ -73,7 +76,7 @@ Window {
             iconButtonItemIconHoverColor: "#fff"
             iconButtonItemIconText: ""
             function iconButtonItemClick() {
-                Qt.quit()
+                window.onQuit()
             }
             anchors {
                 top: parent.top
@@ -81,7 +84,7 @@ Window {
                 bottom: parent.bottom
             }
             width: iconButtonItemIconSize * 3
-            topRightRadius: window.visibility === Window.Windowed ? 16 : iconButtonItemRadius
+            topRightRadius: window.visibility === Window.Windowed ? windowBackground.radius : iconButtonItemRadius
         }
 
         IconButtonItem {
