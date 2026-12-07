@@ -1,0 +1,60 @@
+name: ECHO v2 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-workspace:
+    name: Rust Core & Dynamic Libraries (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Linux OpenSSL dev headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
+      - name: Cargo Test (Workspace)
+        run: cargo test --workspace
+      - name: Cargo Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build All 5 Native Dynamic Libraries
+        run: cargo build -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib --release
+      - name: Verify Zero Leaked sqlite3_* Symbols (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if nm -D target/release/libecho_storage.so | grep -q sqlite3_; then
+            echo "ERROR: sqlite3_* symbols leaked from libecho_storage.so!"
+            exit 1
+          fi
+          echo "OK: zero sqlite3_* symbols exported"
+      - name: Release Crypto SLO Benchmark Assertion
+        run: cargo test -p echo-crypto --release
+
+  frontend-client:
+    name: ECHO Client UI (React 19 / TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Frontend Dependencies
+        run: npm --prefix apps/echo-client install --no-audit --no-fund
+      - name: TypeScript Typecheck
+        run: npm --prefix apps/echo-client run typecheck
+      - name: Vitest Unit Tests
+        run: npm --prefix apps/echo-client run test
+      - name: Vite Production Build
+        run: npm --prefix apps/echo-client run build

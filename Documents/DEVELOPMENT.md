@@ -2,7 +2,7 @@
 
 本文档面向参与 **ECHO v2** 重构的开发者与 AI Agent，涵盖开发环境搭建、Monorepo 目录拓扑、动态库 C-ABI 边界规范、安全与性能硬性红线、并行工作包（`WP-0` ~ `WP-6`）开发流程及自动化验收门禁。
 
-> 总体架构设计详见 [PLAN.md](./PLAN.md)；通信协议详见 [CPHelp.md](./CPHelp.md)；主题包与 WASM 模组规范详见 [ThemePackageHelp.md](./ThemePackageHelp.md)。  
+> 总体架构设计详见 [PLAN.md](./PLAN.md)；通信协议详见 [CPHelp.md](./CPHelp.md)；主题包与 WASM 模组规范详见 [ThemePackageHelp.md](./ThemePackageHelp.md)；部署与打包详见 [DEPLOYMENT.md](./DEPLOYMENT.md)。  
 > 旧版 C++17 / Qt6 QML 原型代码已完整归档至 `legacy-qt` 分支。
 
 ---
@@ -146,7 +146,7 @@ pnpm --filter echo-client build
 | **`WP-1B`** | 已验收 | `crates/echo-storage` | 私有静态隐藏符号 SQLCipher、`1W+NR` WAL、群体提交、`seen_msg_tombstones`、FTS5、块池 |
 | **`WP-1C`** | 已验收 | `crates/echo-net` | `quinn` QUIC 4 级优先级、`HeartbeatScheduler`、STUN/`DCUtR`、盲中继、`MobilePowerMeshPolicy` |
 | **`WP-2A`** | 已验收 | `crates/echo-server` | OPAQUE 服务端、内存级零留存邮箱 OTP、PreKey 目录、`--public-rendezvous`、Sealed-Sender 离线信箱 |
-| **`WP-3B`** | 待开发 | `apps/echo-client/src` | 类 Telegram 三栏 UI、多账号抽屉、虚拟滚动、抗量子混搭实验室、电源与心跳设置、主题引擎 |
+| **`WP-3B`** | 已验收 | `apps/echo-client/src` | 类 Telegram 三栏 UI、多账号抽屉、虚拟滚动、抗量子混搭实验室、电源与心跳设置、主题引擎 |
 | **`WP-2B/3A`** | 已验收 | `echo-core` & `src-tauri` | `DynamicLibLoader`（BLAKE3 校验）、扫码跨设备 P2P 迁移、Sesame 多端扇出、`echo-media://` |
 | **`WP-4`** | 已验收 | 群聊与文件全链路 | PQ-MLS 树 + 自适应 Full-Mesh/`GossipSub`（含虚拟树根降级）、1 MiB Merkle 分片续传 |
 | **`WP-5`** | 已验收 | `echo-av` (`libecho_av`) | 懒加载 `libecho_av`（`SFrame` 帧加密 + 4-Emoji 通话核验 + Opus/AV1 编解码协商） |

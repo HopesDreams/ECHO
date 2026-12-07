@@ -167,4 +167,40 @@ mod tests {
             EchoStatus::ErrInvalidHandle
         );
     }
+
+    #[test]
+    fn sqlcipher_group_commit_throughput_and_fts5_latency_slo() {
+        use std::time::Instant;
+
+        let dir = tempdir().ok();
+        assert!(dir.is_some());
+        let Some(dir) = dir else { return };
+
+        let vault = SqlCipherVault::open(dir.path().join("perf.db"), &[0x5Au8; 32], 2).ok();
+        assert!(vault.is_some());
+        let Some(vault) = vault else { return };
+
+        let batch: Vec<StoredMessage> = (0..2_000usize)
+            .map(|i| {
+                let body = if i == 1_500 {
+                    "needle_quantum_ouroboros_token unique match".to_owned()
+                } else {
+                    format!("standard encrypted chat payload number {i}")
+                };
+                sample_msg(&format!("perf-{i}"), &body, i as i64, None)
+            })
+            .collect();
+
+        let inserted = vault.insert_messages_batch(batch).ok();
+        assert_eq!(inserted, Some(2_000));
+
+        let t0 = Instant::now();
+        let hits = vault.search_fts("needle_quantum_ouroboros_token", 10).ok();
+        let elapsed_ms = t0.elapsed().as_millis();
+        assert_eq!(hits.as_ref().map(Vec::len), Some(1));
+        assert!(
+            elapsed_ms < 25,
+            "FTS5 encrypted search took {elapsed_ms}ms, exceeding 25ms SLO"
+        );
+    }
 }

@@ -31,6 +31,7 @@
 
 - **[总体架构重构与实施计划](./Documents/PLAN.md)** — 全栈架构、抗量子策略、组网设计、动态库分配与 `WP-0 ~ WP-6` 工作包蓝图
 - **[开发手册与工程规范](./Documents/DEVELOPMENT.md)** — 环境搭建、Monorepo 目录、C-ABI 铁律、构建测试命令与安全性能红线
+- **[部署与跨平台打包指南](./Documents/DEPLOYMENT.md)** — 自建节点、Docker、`--public-rendezvous` 公益引导及桌面/Android 打包指南
 - **[通信协议与组网规范 (CPHelp v2)](./Documents/CPHelp.md)** — `EchoFrameV2` 帧格式、256B 填充、Hybrid PQC 握手、NAT 心跳与离线信箱规范
 - **[主题包与 WASM 模组开发指南](./Documents/ThemePackageHelp.md)** — `.echotheme.json` 语义 Token 与 `wasmtime` WIT 沙箱模组清单
 

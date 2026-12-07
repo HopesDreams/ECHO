@@ -50,7 +50,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # Async runtime
-tokio = { version = "1.43", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
+tokio = { version = "1.43", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal", "io-util"] }
 
 [profile.release]
 opt-level = 3

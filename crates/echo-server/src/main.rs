@@ -5,8 +5,10 @@
 pub mod auth;
 pub mod mailbox;
 pub mod rendezvous;
+pub mod server;
 
-use tracing::info;
+use std::net::SocketAddr;
+use tracing::{error, info};
 
 #[tokio::main]
 async fn main() {
@@ -17,11 +19,29 @@ async fn main() {
         )
         .init();
 
-    let public_rendezvous = std::env::args().any(|arg| arg == "--public-rendezvous");
-    if public_rendezvous {
-        info!("echo-server ready in --public-rendezvous stateless hole-punching mode");
-    } else {
-        info!("echo-server ready in full federated node mode (OPAQUE + PreKey + Sealed-Sender Mailbox)");
+    let args: Vec<String> = std::env::args().collect();
+    let public_rendezvous = args.iter().any(|arg| arg == "--public-rendezvous");
+    let bind_str = args
+        .windows(2)
+        .find(|w| w[0] == "--bind")
+        .map(|w| w[1].as_str())
+        .unwrap_or("127.0.0.1:7443");
+
+    let addr: SocketAddr = match bind_str.parse() {
+        Ok(a) => a,
+        Err(e) => {
+            error!("invalid --bind address '{bind_str}': {e}");
+            return;
+        }
+    };
+
+    match server::bind_node_server(addr, public_rendezvous).await {
+        Ok((bound, handle)) => {
+            info!("ECHO v2 node active on {bound}; press Ctrl+C to gracefully stop");
+            let _ = tokio::signal::ctrl_c().await;
+            handle.abort();
+        }
+        Err(e) => error!("failed to start echo-server: {e}"),
     }
 }
 
@@ -169,5 +189,143 @@ mod tests {
         assert!(relay.post_coordinate(pair, b"enc-coord-1".to_vec()).is_ok());
         assert_eq!(relay.take_coordinates(&pair).len(), 1);
         assert!(relay.take_coordinates(&pair).is_empty());
+    }
+
+    #[tokio::test]
+    async fn live_loopback_echo_frame_v2_mailbox_and_rendezvous() {
+        use bytes::Bytes;
+        use echo_proto::{CompressionAlgo, EchoFrameV2, StreamType, FRAME_HEADER_LEN};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpStream;
+
+        use crate::server::{bind_node_server, NodeRpcRequest, NodeRpcResponse};
+
+        let bind_res = bind_node_server("127.0.0.1:0".parse().ok().unwrap_or_else(|| {
+            std::net::SocketAddr::from(([127, 0, 0, 1], 0))
+        }), false)
+        .await;
+        assert!(bind_res.is_ok());
+        let Ok((addr, handle)) = bind_res else { return };
+
+        let stream_res = TcpStream::connect(addr).await;
+        assert!(stream_res.is_ok());
+        let Ok(mut stream) = stream_res else {
+            handle.abort();
+            return;
+        };
+
+        async fn rpc(stream: &mut TcpStream, req: &NodeRpcRequest) -> Option<NodeRpcResponse> {
+            let payload = serde_json::to_vec(req).ok()?;
+            let wire = EchoFrameV2 {
+                stream_type: StreamType::Control,
+                compression: CompressionAlgo::Zstd,
+                fragmented: false,
+                payload: Bytes::from(payload),
+            }
+            .encode()
+            .ok()?;
+            stream.write_all(&wire).await.ok()?;
+
+            let mut hdr = [0u8; FRAME_HEADER_LEN];
+            stream.read_exact(&mut hdr).await.ok()?;
+            let len = u32::from_be_bytes([hdr[5], hdr[6], hdr[7], hdr[8]]) as usize;
+            let mut buf = vec![0u8; FRAME_HEADER_LEN + len];
+            buf[..FRAME_HEADER_LEN].copy_from_slice(&hdr);
+            stream.read_exact(&mut buf[FRAME_HEADER_LEN..]).await.ok()?;
+            let (frame, _) = EchoFrameV2::decode(&buf).ok()?;
+            serde_json::from_slice(&frame.payload).ok()
+        }
+
+        // 1. Live Ping/Pong over real TCP + EchoFrameV2
+        assert_eq!(
+            rpc(&mut stream, &NodeRpcRequest::Ping { ts_ms: 12345 }).await,
+            Some(NodeRpcResponse::Pong { ts_ms: 12345 })
+        );
+
+        // 2. Live Sealed-Sender mailbox authorize -> deliver -> idempotent retry -> fetch -> batch_ack
+        let q = b"live-queue-1".to_vec();
+        let cap = [0x77u8; 32];
+        assert_eq!(
+            rpc(
+                &mut stream,
+                &NodeRpcRequest::MailboxAuthorize {
+                    queue_id: q.clone(),
+                    capability_token: cap,
+                }
+            )
+            .await,
+            Some(NodeRpcResponse::Ok)
+        );
+        assert_eq!(
+            rpc(
+                &mut stream,
+                &NodeRpcRequest::MailboxDeliver {
+                    queue_id: q.clone(),
+                    capability_token: cap,
+                    outer_ciphertext: b"e2ee-spqr-packet".to_vec(),
+                }
+            )
+            .await,
+            Some(NodeRpcResponse::Delivered { mailbox_seq: 1 })
+        );
+        // Retry same ciphertext -> idempotent seq 1
+        assert_eq!(
+            rpc(
+                &mut stream,
+                &NodeRpcRequest::MailboxDeliver {
+                    queue_id: q.clone(),
+                    capability_token: cap,
+                    outer_ciphertext: b"e2ee-spqr-packet".to_vec(),
+                }
+            )
+            .await,
+            Some(NodeRpcResponse::Delivered { mailbox_seq: 1 })
+        );
+        assert_eq!(
+            rpc(
+                &mut stream,
+                &NodeRpcRequest::MailboxFetch {
+                    queue_id: q.clone(),
+                    after_seq: 0,
+                }
+            )
+            .await,
+            Some(NodeRpcResponse::Envelopes {
+                items: vec![(1, b"e2ee-spqr-packet".to_vec())],
+            })
+        );
+        assert_eq!(
+            rpc(
+                &mut stream,
+                &NodeRpcRequest::MailboxBatchAck {
+                    queue_id: q.clone(),
+                    up_to_seq: 1,
+                }
+            )
+            .await,
+            Some(NodeRpcResponse::Acked { purged: 1 })
+        );
+
+        // 3. Live --public-rendezvous coordinate exchange
+        let pair = [0x99u8; 32];
+        assert_eq!(
+            rpc(
+                &mut stream,
+                &NodeRpcRequest::RendezvousPost {
+                    pair_token: pair,
+                    encrypted_coord: b"enc-ipv6-endpoint".to_vec(),
+                }
+            )
+            .await,
+            Some(NodeRpcResponse::Ok)
+        );
+        assert_eq!(
+            rpc(&mut stream, &NodeRpcRequest::RendezvousTake { pair_token: pair }).await,
+            Some(NodeRpcResponse::Coordinates {
+                coords: vec![b"enc-ipv6-endpoint".to_vec()],
+            })
+        );
+
+        handle.abort();
     }
 }

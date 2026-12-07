@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Airgapped default capability for ECHO v2 main window (local IPC only)",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

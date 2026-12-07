@@ -9,7 +9,10 @@ pub mod ffi;
 pub mod heartbeat;
 pub mod mesh;
 pub mod policy;
+pub mod quic;
+pub mod stun;
 pub mod transport;
+pub mod wire_client;
 
 pub use error::NetError;
 pub use ffi::NET_CAPABILITIES;
@@ -235,5 +238,35 @@ mod tests {
             assert_eq!(st, EchoStatus::Ok);
             assert!(!out.as_slice().is_empty());
         }
+    }
+
+    #[tokio::test]
+    async fn live_udp_stun_reflection_ipv4() {
+        use tokio::net::UdpSocket;
+
+        use crate::stun::{encode_stun_binding_response, probe_stun_udp};
+
+        let srv = UdpSocket::bind("127.0.0.1:0").await.ok();
+        let cli = UdpSocket::bind("127.0.0.1:0").await.ok();
+        assert!(srv.is_some() && cli.is_some());
+        let (Some(srv), Some(cli)) = (srv, cli) else { return };
+        let Ok(srv_addr) = srv.local_addr() else { return };
+        let Ok(cli_addr) = cli.local_addr() else { return };
+
+        let responder = tokio::spawn(async move {
+            let mut buf = [0u8; 64];
+            if let Ok((n, peer)) = srv.recv_from(&mut buf).await {
+                if n >= 20 {
+                    let mut tx_id = [0u8; 12];
+                    tx_id.copy_from_slice(&buf[8..20]);
+                    let resp = encode_stun_binding_response(tx_id, peer);
+                    let _ = srv.send_to(&resp, peer).await;
+                }
+            }
+        });
+
+        let reflected = probe_stun_udp(&cli, srv_addr, [0x42u8; 12]).await.ok();
+        assert_eq!(reflected, Some(cli_addr));
+        let _ = responder.await;
     }
 }

@@ -9,6 +9,10 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod commands;
+#[cfg(feature = "desktop-app")]
+pub mod desktop;
+
 use std::collections::HashMap;
 
 use echo_core::{CoreError, REQUIRED_ABI_VERSION};
@@ -92,5 +96,26 @@ mod tests {
         assert!(gate
             .consume_and_verify("tok-2", HighRiskAction::ApproveQrDevice, 4_001)
             .is_err());
+    }
+
+    #[test]
+    fn host_bridge_settings_and_high_risk_authorization() {
+        use crate::commands::{HostBridgeState, NetworkPowerSettingsDto};
+
+        let host = HostBridgeState::default();
+        let updated = NetworkPowerSettingsDto {
+            power_policy: "FullMeshNode".into(),
+            uncapped_override: true,
+            ..NetworkPowerSettingsDto::default()
+        };
+        assert_eq!(host.save_network_settings(updated.clone()).ok(), Some(updated.clone()));
+        assert_eq!(host.get_network_settings().ok(), Some(updated));
+
+        if let Ok(mut gate) = host.presence_gate.lock() {
+            gate.issue_challenge("down-1", HighRiskAction::DowngradeCryptoPolicy, 9_000);
+        }
+        assert!(host
+            .authorize_high_risk("down-1", HighRiskAction::DowngradeCryptoPolicy, 8_000)
+            .is_ok());
     }
 }
