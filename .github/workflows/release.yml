@@ -66,7 +66,7 @@ jobs:
           Compress-Archive -Path staging\* -DestinationPath "${{ matrix.artifact_name }}.zip" -Force
           (Get-FileHash "${{ matrix.artifact_name }}.zip" -Algorithm SHA256).Hash | Out-File "${{ matrix.artifact_name }}.zip.sha256" -Encoding utf8
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.artifact_name }}
           path: |
@@ -90,7 +90,7 @@ jobs:
         run: |
           tar -czf echo-v2-client-web-dist.tar.gz -C apps/echo-client/dist .
           sha256sum echo-v2-client-web-dist.tar.gz > echo-v2-client-web-dist.tar.gz.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: echo-v2-client-web-dist
           path: |
@@ -102,7 +102,7 @@ jobs:
     needs: [build-native, build-frontend]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: release-assets
           merge-multiple: true
