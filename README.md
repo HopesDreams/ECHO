@@ -2,8 +2,6 @@
 
 **ECHO** 是一款去中心化、抗量子、跨平台的端到端加密即时通讯软件，遵循 **GPL-3.0-or-later** 开源协议。
 
-> **架构重构说明**：项目已启动 **ECHO v2** 全栈架构重构（Rust 动态库核心 + Tauri 2.0 + React 19 / TypeScript），首发覆盖 **Linux、Windows 与 Android**。早期基于 C++17 / Qt6 QML 的原型代码已完整归档至 [`legacy-qt`](../../tree/legacy-qt) 分支。
-
 ---
 
 ## 核心特性（ECHO v2）
@@ -20,9 +18,9 @@
 
 | 操作系统 | 支持状态 | 说明 |
 | :--- | :--- | :--- |
-| **Linux** | 首发支持 | Tauri 2.0 + 原生 `.so` 动态库 |
-| **Windows** | 首发支持 | Tauri 2.0 + 原生 `.dll` 动态库 |
-| **Android** | 首发支持 | Tauri 2.0 Android + 前台保活服务与相机扫码 |
+| **Linux** | 支持 | Tauri 2.0 + 原生 `.so` 动态库 |
+| **Windows** | 支持 | Tauri 2.0 + 原生 `.dll` 动态库 |
+| **Android** | 支持 | Tauri 2.0 Android + 前台保活服务与相机扫码 |
 | macOS / iOS / BSD | 暂未纳入首发 | 后续按社区贡献评估 |
 
 ---

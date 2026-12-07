@@ -26,6 +26,7 @@
   - Tauri WebKitGTK 依赖（`webkit2gtk-4.1`、`libayatana-appindicator`、`librsvg`、`openssl`）
 - **Windows**：
   - Visual Studio 2022 Build Tools（MSVC C++ 工具集）与 Windows 10/11 SDK
+  - OpenSSL 64-bit（供 `libecho_storage` 编译静态 SQLCipher）：可通过 `choco install openssl` 安装，并设置环境变量 `OPENSSL_DIR=C:\Program Files\OpenSSL-Win64`
   - WebView2 Runtime（Windows 11 默认内置）
 - **Android（`WP-5` 阶段）**：
   - Android SDK (API 34+) 与 Android NDK (`r26+`)
