@@ -1,0 +1,24 @@
+[package]
+name = "echo-av"
+description = "Lazy-loaded WebRTC/QUIC real-time audio/video engine with Opus/VP9/AV1 and SFrame E2EE"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "echo_av"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+echo-ffi-abi = { workspace = true }
+blake3 = "1.5"
+chacha20poly1305 = "0.10"
+serde = { workspace = true }
+serde_json = "1.0"
+thiserror = { workspace = true }
+zeroize = { version = "1.8", features = ["derive"] }
+
+[lints]
+workspace = true

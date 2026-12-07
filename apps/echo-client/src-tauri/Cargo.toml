@@ -1,0 +1,18 @@
+[package]
+name = "echo-client-tauri"
+description = "Tauri v2 desktop & Android host shell for ECHO v2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "echo_client_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+echo-core = { workspace = true }
+
+[lints]
+workspace = true

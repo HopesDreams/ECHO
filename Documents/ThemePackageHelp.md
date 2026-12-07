@@ -1,177 +1,111 @@
-# 主题包制作指南
+# ECHO v2 主题包（`.echotheme.json`）与 WASM 模组开发指南
 
-## 关于主题包
+本文档替代旧版强绑定 Qt QML 控件 `id` 的 XML 主题规范，定义 **ECHO v2** 的声明式语义化主题包格式与基于 `wasmtime` 组件模型（WIT）的权限沙箱模组开发规范。
 
-主题包是一个 `XML` 单文件，用于描述软件中每个控件的 `QML` 样式。一般情况下，主题包必须置于 `./themePackages/` 目录中，否则无法被检索。
+---
 
-推荐在主题包中设置 `themePackageName` 属性，以便在使用中区分。
+## 1. 声明式主题包 v2（`.echotheme.json`）
 
-## ID 与控件对应表
+### 1.1 设计原则
+- **零代码、零 React 重渲染**：主题包仅包含声明式语义 Token，客户端加载时直接将 Token 注入根元素 CSS Custom Properties（`--echo-*`），瞬间完成日/夜与自定义主题热切换。
+- **聊天内一键预览**：用户可在聊天窗口中直接发送 `.echotheme.json` 文件，接收方点击即可实时预览并一键应用，无需重启客户端。
+- **安全校验**：主题解析器严格校验 JSON Schema 与合法 CSS 色彩/渐变语法，拒绝任何 `url(...)` 外链请求、`expression(...)` 或脚本注入。
 
-### 根窗口：/main
+### 1.2 最小合法主题包示例
 
-| ID | QML 类 | 描述 |
+```json
+{
+  "$schema": "https://echo.dev/schemas/echotheme-v2.json",
+  "schemaVersion": 2,
+  "id": "org.echo.midnight-ouroboros",
+  "name": "Midnight Ouroboros",
+  "author": "ECHO Community",
+  "appearance": "dark",
+  "tokens": {
+    "surface.bgPrimary": "#0e1621",
+    "surface.bgSidebar": "#17212b",
+    "surface.bgElevated": "#1f2c3a",
+    "surface.glassBlurPx": 16,
+    "text.primary": "#f5f7fa",
+    "text.secondary": "#8b9bb4",
+    "accent.primary": "#4ea4f6",
+    "accent.pqcBadge": "#38d9a9",
+    "accent.danger": "#ff6b6b",
+    "bubble.outgoingBg": "linear-gradient(135deg, #2b5278 0%, #244566 100%)",
+    "bubble.incomingBg": "#182533",
+    "bubble.radiusPx": 14,
+    "border.subtle": "rgba(255, 255, 255, 0.08)"
+  }
+}
+```
+
+### 1.3 常用语义 Token 命名空间
+| 命名空间 | 用途 | 映射 CSS 变量示例 |
 | :--- | :--- | :--- |
-| `main` | [`WindowItem`](#基准窗口windowwindowitem) | 窗口本体。 |
-| `mainLoader` | `Loader` | 内容加载器。 |
-| `previousLink` | [`LinkItem`] | 上一步按钮。 |
-| `nextLink` | [`LinkItem`] | 下一步按钮。 |
+| `surface.*` | 页面底色、侧边栏、浮层卡片、毛玻璃模糊度 | `--echo-surface-bg-primary` |
+| `text.*` | 主文字、次要时间戳、禁用态文字 | `--echo-text-primary` |
+| `accent.*` | 主交互色、PQC 安全徽章色、告警/降级红 | `--echo-accent-pqc-badge` |
+| `bubble.*` | 收发气泡背景（纯色或安全渐变）、圆角与阴影 | `--echo-bubble-outgoing-bg` |
+| `border.*` | 分割线与焦点边框 | `--echo-border-subtle` |
 
-### 页面内容：/pages/
+---
 
-#### 语言选择：/pages/LanguageSelect
+## 2. WASM 权限沙箱模组（`libecho_wasm_runtime`）
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `languageSelect` | [`ComboBoxItem`](#下拉列表控件componentscomboboxitem) | 语言选择下拉菜单。 |
+### 2.1 架构与安全隔离边界
+- **按需懒加载**：零模组用户完全不加载 `libecho_wasm_runtime`（节省 10MB+ 运行时开销）；首次启用模组时由 `DynamicLibLoader` 校验 `BLAKE3` 哈希后加载。
+- **物理隔离私钥与网络**：WASM 模组运行于 `wasmtime` 线性内存沙箱中，**永不接触** `libecho_crypto` 私钥、SQLCipher 原始数据库或未授权的外网 Socket。
+- **资源硬配额**：每次模组调用均受 **CPU Fuel 燃料计数** 与 **线性内存上限（默认 `16 MiB`）** 约束，超时或超限立即终止实例并返回 `EchoStatus::ErrQuotaExceeded`，不拖垮主界面。
 
-#### 注册：/pages/userSign
+### 2.2 模组清单 `echo-mod.toml`
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `userSign` | `Rectangle` | 注册内容区域。 |
-| `signSrcInput` | [`TextInputItem`](#单行文本输入框控件) | 服务端地址输入框。 |
-| `signPasswordInput` | [`TextInputItem`](#单行文本输入框控件) | 密码输入框。 |
-| `signPasswordInputRepeat` | [`TextInputItem`](#单行文本输入框控件) | 密码重复输入框。 |
-| `signButton` | [`ButtonItem`](#按钮控件componentsbuttonitem) | 注册按钮。 |
+每个模组包（`.echomod` 压缩归档）根目录必须包含 `echo-mod.toml` 与编译后的 `.wasm` 组件：
 
-#### 登录：/pages/userLogin
+```toml
+[mod]
+id = "org.echo.mod.poll"
+name = "Encrypted Poll"
+version = "0.1.0"
+abi_version = 2
+entry = "poll_mod.wasm"
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `userLogin` | `Rectangle` | 登录内容区域。 |
-| `loginSrcInput` | [`TextInputItem`](#单行文本输入框控件) | 服务端地址输入框。 |
-| `loginUserInput` | [`TextInputItem`](#单行文本输入框控件) | UID 输入框。 |
-| `loginPasswordInput` | [`TextInputItem`](#单行文本输入框控件) | 密码输入框。 |
-| `loginButton` | [`ButtonItem`](#按钮控件componentsbuttonitem) | 登录按钮。 |
+[limits]
+max_memory_mib = 8
+fuel_per_invocation = 500_000
 
-### 弹窗内容：/dialogWindows/
+[permissions]
+# 细粒度最小权限声明；安装或提权需经 Rust 原生层二次确认门禁
+slash_commands = ["/poll"]
+custom_card_types = ["org.echo.card.poll.v1"]
+composer_transform = false
+read_current_conversation_metadata = false
+```
 
-#### 电子邮箱认证弹窗：/dialogWindows/EmailVerify
+### 2.3 WIT 接口能力概览（规划于 `WP-6`）
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `emailVerify` | [`DialogWindowItem`](#基准弹窗windowdialogwindowitem) | 弹窗本体。 |
-| `emailInput` | [`TextInputItem`](#单行文本输入框控件) | 邮箱输入框。 |
-| `emailVerifyGetArea` | `Rectangle` | 验证区域。 |
-| `emailVerifyCode` | [`TextInputItem`](#单行文本输入框控件) | 验证码输入框。 |
-| `emailVerifyGetButton` | [`ButtonItem`](#按钮控件componentsbuttonitem) | 获取验证码按钮。 |
-| `emailVerifyButton` | [`ButtonItem`](#按钮控件componentsbuttonitem) | 验证按钮。 |
+```wit
+package echo:mod@2.0.0;
 
+interface host {
+    log: func(level: u8, message: string);
+    now-ms: func() -> u64;
+}
 
-### 自定义窗口：/window/
+interface guest {
+    /// 处理已声明的斜杠命令（如 /poll "晚餐吃什么" "火锅" "烧烤"）
+    on-slash-command: func(cmd: string, args: string) -> result<string, string>;
 
-#### 基准窗口：/window/WindowItem
+    /// 将自定义结构化卡片载荷转换为前端声明式 UI Schema JSON
+    render-card: func(card-type: string, payload-json: string) -> result<string, string>;
+}
 
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `window` | `Window` | 窗口本体。 |
-| `windowShadow` | `DropShadow` | 手动绘制的窗口阴影。 |
-| `windowBackground` | `Rectangle` | 手动绘制的窗口背景。 |
-| `topMenu` | `Rectangle` | 手动绘制的窗口标题栏。 |
-| `topMenuMouseArea` | `MouseArea` | 窗口标题栏的鼠标监测区域。 |
-| `quited` | [`iconButtonItem`](#图标按钮控件componentsiconbuttonitem) | 窗口关闭按钮。 |
-| `maximize` | [`iconButtonItem`](#图标按钮控件componentsiconbuttonitem) | 窗口最大化按钮。 |
-| `minimize` | [`iconButtonItem`](#图标按钮控件componentsiconbuttonitem) | 窗口最小化按钮。 |
-| `windowTopLeftMouseArea` | `MouseArea` | 窗口左上角的鼠标监测区域。 |
-| `windowTopRightMouseArea` | `MouseArea` | 窗口右上角的鼠标监测区域。 |
-| `windowBottomLeftMouseArea` | `MouseArea` | 窗口左下角的鼠标监测区域。 |
-| `windowBottomRightMouseArea` | `MouseArea` | 窗口右下角的鼠标监测区域。 |
-| `windowTopMouseArea` | `MouseArea` | 窗口顶部的鼠标监测区域。 |
-| `windowLeftMouseArea` | `MouseArea` | 窗口左边的鼠标监测区域。 |
-| `windowRightMouseArea` | `MouseArea` | 窗口右边的鼠标监测区域。 |
-| `windowBottomMouseArea` | `MouseArea` | 窗口底部的鼠标监测区域。 |
+world echo-mod-world {
+    import host;
+    export guest;
+}
+```
 
-#### 基准弹窗：/window/DialogWindowItem
-
-| ID | QML 类 | 描述 |
-| :--- | :--- | :--- |
-| `dialogWindow` | `Window` | 弹窗本体。 |
-| `dialogWindowShadow` | `DropShadow` | 手动绘制的弹窗阴影。 |
-| `dialogWindowBackground` | `Rectangle` | 手动绘制的弹窗背景。 |
-| `dialogWindowTopMenu` | `Rectangle` | 手动绘制的弹窗标题栏。 |
-| `quited` | [`iconButtonItem`](#图标按钮控件componentsiconbuttonitem) | 弹窗关闭按钮。 |
-
-### 自定义控件：/components/
-
-#### 气泡弹窗控件：/components/AlterItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `alterItemAnimationTime` | `int` | 弹窗动画时长。 |
-| `alterItemLabelSize` | `int` | 弹窗文本尺寸。 |
-| `alterItemPauseTime` | `int` | 弹窗停留时间/字。 |
-| `alterItemRadius` | `int` | 弹窗圆角尺寸。 |
-| `alterItemBackgroundColor` | `string` | 弹窗背景颜色。 |
-| `alterItemLabelColor` | `string` | 弹窗文本颜色。 |
-
-#### 按钮控件：/components/ButtonItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `buttonItemAnimationTime` | `int` | 按钮动画时长。 |
-| `buttonItemLabelSize` | `int` | 按钮图标尺寸。 |
-| `buttonItemRadius` | `int` | 按钮圆角尺寸。 |
-| `buttonItemBackgroundColor` | `string` | 按钮背景颜色。 |
-| `buttonItemBackgroundHoverColor` | `string` | 鼠标移入时的按钮背景颜色。 |
-| `buttonItemLabelColor` | `string` | 按钮文本颜色。 |
-| `buttonItemLabelHoverColor` | `string` | 鼠标移入时的按钮文本颜色。 |
-
-#### 下拉列表控件：/components/ComboBoxItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `comboBoxItemFontSize` | `int` | 下拉列表文本尺寸。 |
-| `comboBoxItemRadius` | `int` | 下拉列表圆角尺寸。 |
-| `comboBoxItemBackgroundColor` | `string` | 下拉列表背景颜色。 |
-| `comboBoxItemBackgroundSelectColor ` | `string` | 下拉列表选中项背景颜色。 |
-| `comboBoxItemTextColor` | `string` | 下拉列表文本颜色。 |
-| `comboBoxItemTextSelectColor` | `string` | 下拉列表选中项文本颜色。 |
-
-#### 下拉文本输入框控件：/components/ComboTextInputItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `comboTextInputItemLabelSize` | `int` | 输入框文本尺寸。 |
-| `comboTextInputItemRadius` | `int` | 输入框圆角尺寸。 |
-| `comboTextInputItemBackgroundColor` | `string` | 输入框背景颜色。 |
-| `comboTextInputItemBackgroundSelectColor` | `string` | 下拉列表选中项背景颜色。 |
-| `comboTextInputItemDefaultBorderColor` | `string` | 未选中时的输入框边框颜色。 |
-| `comboTextInputItemFocusBorderColor` | `string` | 选中时的输入框边框颜色。 |
-| `comboTextInputItemLabelColor` | `string` | 输入框文本颜色。 |
-| `comboTextInputItemLabelSelectColor` | `string` | 下拉列表选中项文本颜色。 |
-| `comboTextInputItemPlaceholderColor` | `string` | 输入框提示文本颜色。 |
-
-#### 图标按钮控件：/components/IconButtonItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `iconButtonItemAnimationTime` | `int` | 按钮动画时长。 |
-| `iconButtonItemIconSize` | `int` | 按钮图标尺寸。 |
-| `iconButtonItemRadius` | `int` | 按钮圆角尺寸。 |
-| `iconButtonItemBackgroundColor` | `string` | 按钮背景颜色。 |
-| `iconButtonItemBackgroundHoverColor` | `string` | 鼠标移入时的按钮背景颜色。 |
-| `iconButtonItemIconColor` | `string` | 按钮图标颜色。 |
-| `iconButtonItemIconFontFamily` | `string` | 按钮图标字体。 |
-| `iconButtonItemIconHoverColor` | `string` | 鼠标移入时的按钮图标颜色。 |
-
-#### 链接控件：/components/LinkItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `linkItemAnimationTime` | `int` | 链接动画时长。 |
-| `linkItemSize` | `int` | 链接文本尺寸。 |
-| `linkItemColor` | `string` | 链接文本颜色。 |
-| `linkItemHoverColor` | `string` | 鼠标移入时的链接文本颜色。 |
-
-#### 单行文本输入框控件：/components/TextInputItem
-
-| 标识符 | 数据类型 | 描述 |
-| :--- | :--- | :--- |
-| `textInputItemLabelSize` | `int` | 输入框文本尺寸。 |
-| `textInputItemRadius` | `int` | 输入框圆角尺寸。 |
-| `textInputItemBackgroundColor` | `string` | 输入框背景颜色。 |
-| `textInputItemDefaultBorderColor` | `string` | 未选中时的输入框边框颜色。 |
-| `textInputItemFocusBorderColor` | `string` | 选中时的输入框边框颜色。 |
-| `textInputItemLabelColor` | `string` | 输入框文本颜色。 |
-| `textInputItemPlaceholderColor` | `string` | 输入框提示文本颜色。 |
+### 2.4 模组开发与审核约束
+1. 模组必须为纯确定性或仅使用宿主 `host` 接口提供的受限能力，禁止依赖非标准 WASI 网络/文件系统权限。
+2. 模组返回的卡片渲染结果必须是受白名单约束的声明式 JSON 组件树，前端禁止使用 `dangerouslySetInnerHTML` 渲染模组输出。
+3. 社区分发模组建议使用开发者密钥签名，用户在安装与提权时需通过客户端原生确认弹窗（Presence Challenge）显式授权。

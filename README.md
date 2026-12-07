@@ -1,80 +1,60 @@
-# ECHO Ciphers Hidden Ouroboros.
+# ECHO — ECHO Ciphers Hidden Ouroboros (v2)
 
-ECHO ( ECHO Ciphers Hidden Ouroboros ) 是一款去中心化即时加密通讯软件，具有可扩展和跨平台的特性。
-本项目采用 P2P 通信。本项目基于QT，遵循GPL开源协议。
+**ECHO** 是一款去中心化、抗量子、跨平台的端到端加密即时通讯软件，遵循 **GPL-3.0-or-later** 开源协议。
 
-项目中嵌入的第三方库包括：
+> **架构重构说明**：项目已启动 **ECHO v2** 全栈架构重构（Rust 动态库核心 + Tauri 2.0 + React 19 / TypeScript），首发覆盖 **Linux、Windows 与 Android**。早期基于 C++17 / Qt6 QML 的原型代码已完整归档至 [`legacy-qt`](../../tree/legacy-qt) 分支。
 
-- [Argon2](https://github.com/P-H-C/phc-winner-argon2)
+---
 
-作者对以上第三方库的贡献和维护者表示感谢。
+## 核心特性（ECHO v2）
 
-----
+- **可插拔抗量子混合加密（Hybrid PQC）**：内置 `Echo-Balanced` / `Echo-Fortress` / `Echo-Heterogeneous` / `Echo-Compact` 四档预设与 `CustomMixSpec` 自由混搭，覆盖混合 KEM、双重签名、单/双层串联 AEAD、单聊 **PQXDH + SPQR 三重棘轮** 与群聊 **PQ-MLS**。
+- **零知识多设备账号体系**：全局联邦 ID（`uid@node_host`）、**OPAQUE (RFC 9807)** 零知识口令认证、24 词 BIP-39 助记词金库、旧设备扫码一键授权新设备并 P2P 直传历史消息，支持在线设备远程吊销。
+- **P2P 直连优先 + 三层组网兜底**：基于 **QUIC (TLS 1.3)** 四级流优先级、公共 STUN、`DCUtR` 熟人互助打洞、NAT 定时保活心跳与基带对齐突发、四档用户全自主电源/Mesh 策略、群聊自适应 `Full Mesh` / `GossipSub` 与 Sealed-Sender 幂等离线信箱。
+- **原生动态库安全隔离**：核心拆分为 3 个常驻动态库（`libecho_crypto`、`libecho_storage`、`libecho_net`）与 2 个按需懒加载动态库（`libecho_av`、`libecho_wasm_runtime`），私钥永不离开加密库地址空间，WebView 物理断网沙箱隔离。
+- **类 Telegram 现代界面与扩展生态**：多账号切换、会话文件夹、虚拟滚动气泡流、本地 SQLCipher FTS5 密文检索、`.echotheme.json` 声明式语义主题热切换与 `wasmtime` WIT 权限沙箱模组。
 
-## 使用文档
+---
 
-### 下载与安装
+## 平台支持计划
 
-项目对各大操作系统的支持度如下：
-
-| 操作系统 | 支持度 | 备注 |
+| 操作系统 | 支持状态 | 说明 |
 | :--- | :--- | :--- |
-| Windows | [x] 支持 | 主要支持 |
-| Linux | [ ] 不支持 | 计划支持 |
-| BSD | [ ] 不支持 | 无支持计划 |
-| Android | [ ] 不支持 | 计划支持 |
-| IOS | [ ] 不支持 | 无支持计划 |
-| MacOS | [ ] 不支持 | 无支持计划 |
+| **Linux** | 首发支持 | Tauri 2.0 + 原生 `.so` 动态库 |
+| **Windows** | 首发支持 | Tauri 2.0 + 原生 `.dll` 动态库 |
+| **Android** | 首发支持 | Tauri 2.0 Android + 前台保活服务与相机扫码 |
+| macOS / iOS / BSD | 暂未纳入首发 | 后续按社区贡献评估 |
 
-#### 直接安装
+---
 
-根据您的设备，在 [Releases](https://github.com/HopesDreams/ECHO/releases) 页面下载最新版本的安装包。
+## 文档导航
 
-#### 编译安装
+- **[总体架构重构与实施计划](./Documents/PLAN.md)** — 全栈架构、抗量子策略、组网设计、动态库分配与 `WP-0 ~ WP-6` 工作包蓝图
+- **[开发手册与工程规范](./Documents/DEVELOPMENT.md)** — 环境搭建、Monorepo 目录、C-ABI 铁律、构建测试命令与安全性能红线
+- **[通信协议与组网规范 (CPHelp v2)](./Documents/CPHelp.md)** — `EchoFrameV2` 帧格式、256B 填充、Hybrid PQC 握手、NAT 心跳与离线信箱规范
+- **[主题包与 WASM 模组开发指南](./Documents/ThemePackageHelp.md)** — `.echotheme.json` 语义 Token 与 `wasmtime` WIT 沙箱模组清单
 
-### 主题包
+---
 
-1. [主题包制作指南](./Documents/ThemePackageHelp.md)
+## 快速开始（开发者）
 
-### 模组包
+```bash
+# 1. 检查 Rust Workspace 与运行 WP-0 基础契约测试
+cargo check --workspace
+cargo test -p echo-ffi-abi -p echo-proto
+cargo clippy --workspace --all-targets -- -D warnings
 
-## 技术文档
+# 2. 许可证与漏洞审计
+cargo deny check
 
-- **[通信协议概述](./Documents/CPHelp.md)**
+# 3. 前端类型检查与构建
+pnpm install
+pnpm --filter echo-client typecheck
+pnpm --filter echo-client build
+```
 
-### 注册流程
+---
 
-1. 客户端在 `安装目录/databases/userDatabase.db` 文件中生成 `users` 表，表结构如下：
-    - **uid TEXT PRIMARY KEY：** 用户ID；
-    - **src TEXT NOT NULL：** 服务端地址；
-    - **name TEXT：** 用户名（后续由用户设置，默认为空）；
-    - **headImagePath TEXT：** 用户头像路径（后续由用户设置，默认为空）；
+## 开源协议
 
-2. 在客户端输入服务端地址与密码，发送注册请求。
-
-3. 根据服务端返回的数据，客户端进入流程 4 或 5。
-
-4. 两端完成电子邮箱验证，根据结果进入流程 5 或 4。
-    - **电子邮箱仅用于验证，不会在服务端或客户端记录。**
-
-5. 客户端将密码经 `argon2id` （salt 为明文密码） 后发送至服务端。
-
-6. 服务端将密码经 `SHA256` 后，存入 `users` 表，表结构如下：
-    - **UID char(8)：** 用户ID（随机生成）；
-    - **password char(64)：** 用户密码；
-
-7. 服务端将用户 ID 发送至客户端，客户端将用户 ID 与服务端地址存入 `users` 表，完成注册。
-
-### 登录流程
-
-1. 在客户端输入服务端地址、ID 与密码，发送登录请求。其中，密码经 `argon2id` （salt 为明文密码） 后发送至服务端。
-
-2. 服务端将密码部分经 `SHA256` 后，与用户表中的密码进行比对，根据结果进入流程 3 或 1。
-
-3. 服务端在映射表中增加新项，映射表结构如下：
-    - **String host：** 客户端地址；
-    - **String uid：** 用户ID；
-
-4. 服务端返回登录结果，客户端完成登录。
-
-### 通讯流程
+本项目基于 [GNU General Public License v3.0 or later](./LICENSE) 发布。

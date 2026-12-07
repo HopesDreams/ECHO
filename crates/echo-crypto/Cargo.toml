@@ -1,0 +1,47 @@
+[package]
+name = "echo-crypto"
+description = "Hybrid PQC engine, mlock private key enclave, OPAQUE, PQXDH/SPQR triple ratchet, and PQ-MLS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "echo_crypto"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+echo-ffi-abi = { workspace = true }
+echo-proto = { path = "../echo-proto" }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = "1.0"
+
+# Core cryptographic hygiene & KDF/hash
+blake3 = "1.5"
+zeroize = { version = "1.8", features = ["derive"] }
+subtle = "2.6"
+getrandom = "0.2"
+hkdf = "0.12"
+sha2 = "0.10"
+sha3 = "0.10"
+argon2 = "0.5"
+bip39 = "2.1"
+
+# Classical asymmetric & symmetric AEAD
+x25519-dalek = { version = "2.0", features = ["static_secrets", "zeroize"] }
+ed25519-dalek = { version = "2.1", features = ["zeroize"] }
+chacha20poly1305 = "0.10"
+aes-gcm = "0.10"
+
+# Post-Quantum Cryptography (NIST FIPS 203 ML-KEM & FIPS 204 ML-DSA)
+fips203 = "0.4"
+fips204 = "0.4"
+
+# OS memory protection (prctl PR_SET_DUMPABLE, mlock)
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[lints]
+workspace = true

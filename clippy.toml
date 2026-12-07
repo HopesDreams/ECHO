@@ -1,0 +1,9 @@
+# Clippy security policy for ECHO v2
+# Enforce CSPRNG-only randomness (getrandom / OsRng) and disallow weak PRNGs.
+
+disallowed-methods = [
+    { path = "rand::random", reason = "Use OS CSPRNG (getrandom / OsRng) instead of thread_rng" },
+    { path = "rand::thread_rng", reason = "Use OS CSPRNG (getrandom / OsRng) for cryptographic safety" },
+    { path = "rand::rngs::SmallRng::from_entropy", reason = "SmallRng is not cryptographically secure" },
+    { path = "rand::rngs::StdRng::seed_from_u64", reason = "Deterministic u64 seeds are forbidden in production" },
+]

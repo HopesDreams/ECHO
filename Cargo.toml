@@ -1,0 +1,65 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/echo-ffi-abi",
+    "crates/echo-proto",
+    "crates/echo-crypto",
+    "crates/echo-storage",
+    "crates/echo-net",
+    "crates/echo-av",
+    "crates/echo-wasm-host",
+    "crates/echo-core",
+    "crates/echo-server",
+    "apps/echo-client/src-tauri",
+]
+
+[workspace.package]
+version = "2.0.0-alpha.1"
+edition = "2021"
+rust-version = "1.82"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/HopesDreams/ECHO"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[workspace.dependencies]
+# Internal crates
+echo-ffi-abi = { path = "crates/echo-ffi-abi" }
+echo-core = { path = "crates/echo-core" }
+
+# Serialization & Framing
+bytes = "1.9"
+prost = "0.13"
+serde = { version = "1.0", features = ["derive"] }
+zstd = "0.13"
+lz4_flex = "0.11"
+
+# Error handling & Logging
+thiserror = "2.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Async runtime
+tokio = { version = "1.43", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+# Must remain "unwind" so `echo_ffi_guard!` can catch panics across C-ABI boundaries.
+panic = "unwind"
+
+[profile.dev]
+opt-level = 0
+debug = true

@@ -1,7 +1,0 @@
-<RCC>
-    <qresource prefix="/">
-        <file>languageSelect.qml</file>
-        <file>userLogin.qml</file>
-        <file>userRegister.qml</file>
-    </qresource>
-</RCC>

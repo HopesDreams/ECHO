@@ -1,0 +1,14 @@
+[package]
+name = "echo-ffi-abi"
+description = "Zero-dependency C-ABI contract types, generational handles, and FFI panic guards for ECHO v2 dynamic libraries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[lints]
+workspace = true

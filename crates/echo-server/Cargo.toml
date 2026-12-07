@@ -1,0 +1,25 @@
+[package]
+name = "echo-server"
+description = "ECHO v2 self-hosted / federated node server: OPAQUE auth, PreKey directory, --public-rendezvous, and sealed-sender offline mailbox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "echo-server"
+path = "src/main.rs"
+
+[dependencies]
+echo-proto = { path = "../echo-proto" }
+echo-crypto = { path = "../echo-crypto" }
+blake3 = "1.5"
+subtle = "2.6"
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[lints]
+workspace = true
