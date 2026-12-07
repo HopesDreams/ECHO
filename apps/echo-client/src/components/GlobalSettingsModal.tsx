@@ -6,6 +6,7 @@ import type {
   EchoThemeV2,
   MobilePowerMeshPolicy,
   NetworkPowerSettings,
+  NodeConnectionStatus,
 } from "../types/echo";
 
 export type GlobalSettingsTab = "devices" | "network" | "appearance";
@@ -17,9 +18,11 @@ interface GlobalSettingsModalProps {
   devices: ActiveDevice[];
   sasEmojis: [string, string, string, string];
   networkSettings: NetworkPowerSettings;
+  nodeStatus: NodeConnectionStatus;
   activeTheme: EchoThemeV2;
   onRevokeDevice: (deviceId: string) => Promise<void>;
   onSaveNetwork: (next: NetworkPowerSettings) => Promise<void>;
+  onConnectNode: (address: string) => Promise<void>;
   onSelectTheme: (theme: EchoThemeV2) => void;
 }
 
@@ -36,14 +39,28 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
   devices,
   sasEmojis,
   networkSettings,
+  nodeStatus,
   activeTheme,
   onRevokeDevice,
   onSaveNetwork,
+  onConnectNode,
   onSelectTheme,
 }) => {
   const [tab, setTab] = useState<GlobalSettingsTab>("network");
+  const [nodeInput, setNodeInput] = useState(nodeStatus.address || "127.0.0.1:7443");
+  const [connecting, setConnecting] = useState(false);
 
   if (!open) return null;
+
+  const handleConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setConnecting(true);
+    try {
+      await onConnectNode(nodeInput);
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="全局设置">
@@ -80,6 +97,43 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
           <div className="modal-content">
             {tab === "network" && (
               <>
+                <div className="panel-card">
+                  <h4>🖥️ 归属节点服务器连接（echo-server）</h4>
+                  <form className="field-row" onSubmit={(e) => void handleConnect(e)}>
+                    <input
+                      type="text"
+                      value={nodeInput}
+                      onChange={(e) => setNodeInput(e.target.value)}
+                      placeholder="例如 127.0.0.1:7443 或 node.example.org:7443"
+                      style={{
+                        flex: 1,
+                        padding: "7px 10px",
+                        borderRadius: 8,
+                        background: "var(--echo-surface-bg-primary)",
+                        color: "var(--echo-text-primary)",
+                        border: "1px solid var(--echo-border-subtle)",
+                      }}
+                    />
+                    <button type="submit" className="btn-primary" disabled={connecting}>
+                      {connecting ? "连接中..." : "连接 / 测速"}
+                    </button>
+                  </form>
+                  <div className="panel-muted">
+                    {nodeStatus.connected ? (
+                      <span style={{ color: "var(--echo-accent-pqc-badge)" }}>
+                        🟢 已连接 {nodeStatus.address}（EchoFrameV2 RTT: {nodeStatus.rttMs ?? 0} ms · 已同步 {nodeStatus.syncedCount} 条）
+                      </span>
+                    ) : (
+                      <span>⚪ 未连接节点（本地离线模式）</span>
+                    )}
+                  </div>
+                  {nodeStatus.lastError && (
+                    <div style={{ color: "var(--echo-accent-danger)", fontSize: 12 }}>
+                      {nodeStatus.lastError}
+                    </div>
+                  )}
+                </div>
+
                 <div className="panel-card">
                   <h4>🔋 四档电源与 Mesh 协作策略</h4>
                   <select

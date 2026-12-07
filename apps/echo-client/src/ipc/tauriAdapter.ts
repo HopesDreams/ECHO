@@ -7,6 +7,7 @@ import type {
   ConversationSummary,
   CryptoSuiteInfo,
   NetworkPowerSettings,
+  NodeConnectionStatus,
 } from "../types/echo";
 
 /**
@@ -82,6 +83,18 @@ export class TauriIpcAdapter implements EchoIpcAdapter {
 
   async saveNetworkSettings(next: NetworkPowerSettings): Promise<NetworkPowerSettings> {
     return invoke<NetworkPowerSettings>("echo_save_network_settings", { next });
+  }
+
+  async connectNode(address: string): Promise<NodeConnectionStatus> {
+    return invoke<NodeConnectionStatus>("echo_connect_node", { address });
+  }
+
+  async getNodeStatus(): Promise<NodeConnectionStatus> {
+    return invoke<NodeConnectionStatus>("echo_get_node_status");
+  }
+
+  async syncMailbox(conversationId: string): Promise<ChatMessage[]> {
+    return invoke<ChatMessage[]>("echo_sync_mailbox", { conversationId });
   }
 }
 

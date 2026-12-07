@@ -1,5 +1,5 @@
 fn main() {
-    #[cfg(feature = "desktop-app")]
+    #[cfg(any(feature = "desktop-app", feature = "desktop-dev"))]
     {
         tauri_build::build();
     }

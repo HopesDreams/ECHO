@@ -1,113 +1,230 @@
-# ECHO v2 部署、自建节点与跨平台打包指南（DEPLOYMENT）
+# ECHO v2.1 部署、自建节点与跨平台打包指南（DEPLOYMENT）
 
-本文档介绍如何部署 **ECHO v2** 自建联邦节点、`--public-rendezvous` 社区公益打洞引导节点，以及如何构建桌面端（Linux / Windows）与移动端（Android）客户端。
+本文档介绍如何部署 **ECHO v2.1** 服务端节点（含 **SQLite / MariaDB + Redis 两档持久化**）、社区公益打洞引导节点，以及如何构建 **Flutter** 桌面端（Linux / Windows）与 Android 客户端。
 
 ---
 
-## 1. 部署自建节点（`echo-server`）
+## 1. 部署 `echo-server`
 
-`echo-server` 为零 GUI / 零音视频依赖的单二进制 Rust 服务，支持两种运行模式：
+### 1.1 运行模式与存储档位总览
 
-1. **完整联邦节点模式（默认）**：提供 OPAQUE 零知识认证、5 分钟内存级零留存邮箱 OTP（不落盘）、PreKey 目录、设备证书与吊销广播、Sealed-Sender 幂等离线信箱。
-2. **社区公益打洞引导模式（`--public-rendezvous`）**：极简无状态模式，仅在内存中转发 `<= 2 KiB` 的加密 NAT 打洞坐标包，**零落盘、不承接离线信箱或账号业务**，适合志愿者极低成本共建打洞池。
+```mermaid
+flowchart TD
+    S(["部署 echo-server"]) --> M{"运行模式"}
+    M -->|"--public-rendezvous"| R["公益打洞引导节点<br/>无状态, 零落盘, 无需数据库"]
+    M -->|"默认: 完整联邦节点"| Q{"规模 / 高可用需求"}
+    Q -->|"个人 / 小团队<br/>≤ 5,000 账号, 单实例"| L["sqlite 档<br/>单文件, 零外部依赖"]
+    Q -->|"社区 / 机构<br/>多实例 / 高并发"| H["mariadb_redis 档<br/>MariaDB + Redis"]
+```
 
-### 1.1 直接编译运行
+| 模式 | 提供的能力 | 持久化 |
+| :--- | :--- | :--- |
+| **完整联邦节点**（默认） | 注册与 OPAQUE 登录、可选邮箱验证、设备证书与吊销广播、PreKey 目录、Sealed-Sender 离线信箱、打洞协调、兜底盲中继、S2S 联邦 | `sqlite` 或 `mariadb_redis` |
+| **公益打洞引导**（`--public-rendezvous`） | 仅在内存中转发 `≤ 2 KiB` 加密打洞坐标包 | 无（零落盘） |
+
+### 1.2 方案 A：SQLite 轻量档（默认）
 
 ```bash
-# 编译 Release 二进制
 cargo build --release -p echo-server
 
-# 启动完整联邦节点（默认监听 127.0.0.1:7443，公网部署请绑定 0.0.0.0:7443）
-./target/release/echo-server --bind 0.0.0.0:7443
-
-# 启动社区公益打洞引导模式
-./target/release/echo-server --public-rendezvous --bind 0.0.0.0:7444
+# 首次运行自动创建数据库并执行迁移
+./target/release/echo-server --config /etc/echo/echo-server.toml --bind 0.0.0.0:7443
 ```
 
-### 1.2 Docker 容器化部署
+最小配置：
 
-仓库根目录已提供多阶段极简 [Dockerfile](../Dockerfile)：
+```toml
+[store]
+backend = "sqlite"
+
+[store.sqlite]
+path = "/var/lib/echo/echo-server.db"
+reader_pool = 4
+```
+
+**运维要点**：
+- 数据目录权限 `chown echo:echo /var/lib/echo && chmod 700 /var/lib/echo`，数据库文件 `0600`。
+- **在线备份**：`echo-server store backup --to /backup/echo-$(date +%F).db`（内部使用 `VACUUM INTO`，不阻塞服务）；或使用 Litestream 将 WAL 流式备份到对象存储。
+- SQLite 档**不支持多实例**共享同一数据库文件。
+
+### 1.3 方案 B：MariaDB + Redis 高负载档
+
+```mermaid
+flowchart LR
+    LB["负载均衡<br/>UDP/TCP 7443 (QUIC 需按连接 ID 或源地址粘滞)"] --> I1["echo-server 实例 1"]
+    LB --> I2["echo-server 实例 2"]
+    LB --> I3["echo-server 实例 N"]
+    I1 --> MDB[("MariaDB 主库<br/>+ 可选只读副本")]
+    I2 --> MDB
+    I3 --> MDB
+    I1 --> RC[("Redis cache<br/>会话 / 限流 / 在线状态 / Pub/Sub")]
+    I2 --> RC
+    I3 --> RC
+    I1 --> RE[("Redis ephemeral<br/>验证码 / KE 状态 / 配对<br/>禁止持久化")]
+    I2 --> RE
+    I3 --> RE
+```
+
+`deploy/docker-compose.yml` 模板（`WP-8C` 交付）：
+
+```yaml
+services:
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: echo
+      MARIADB_USER: echo
+      MARIADB_PASSWORD: ${ECHO_DB_PASS}
+      MARIADB_ROOT_PASSWORD: ${ECHO_DB_ROOT_PASS}
+    volumes: [ "mariadb-data:/var/lib/mysql" ]
+    restart: unless-stopped
+
+  redis-cache:
+    image: redis:7
+    command: ["redis-server", "--requirepass", "${ECHO_REDIS_PASS}"]
+    restart: unless-stopped
+
+  redis-ephemeral:            # 存放验证码 / OPAQUE KE 状态, 必须关闭持久化
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${ECHO_REDIS_PASS}"]
+    restart: unless-stopped
+
+  echo-server:
+    image: echo-server:v2.1
+    command: ["--config", "/etc/echo/echo-server.toml", "--bind", "0.0.0.0:7443"]
+    volumes: [ "./echo-server.toml:/etc/echo/echo-server.toml:ro" ]
+    ports: [ "7443:7443/tcp", "7443:7443/udp" ]
+    depends_on: [ mariadb, redis-cache, redis-ephemeral ]
+    restart: unless-stopped
+
+volumes:
+  mariadb-data:
+```
+
+对应配置：
+
+```toml
+[store]
+backend = "mariadb_redis"
+
+[store.mariadb]
+url = "mysql://echo:${ECHO_DB_PASS}@mariadb:3306/echo"
+max_connections = 64
+
+[store.redis]
+url = "redis://:${ECHO_REDIS_PASS}@redis-cache:6379/0"
+ephemeral_url = "redis://:${ECHO_REDIS_PASS}@redis-ephemeral:6379/0"
+```
+
+**运维要点**：
+- MariaDB 业务账号仅授予 `SELECT / INSERT / UPDATE / DELETE`；迁移使用独立高权限账号执行 `echo-server store migrate --apply`。
+- Redis 启用密码或 ACL，仅监听容器内网 / Unix Socket，**不得暴露公网**。
+- `redis-ephemeral` 启动时 `echo-server` 会自检 `save` 与 `appendonly` 配置，若开启持久化将**拒绝启动**。
+- 备份：`mariadb-backup` 全量 + binlog 增量；Redis 不需要备份（可从 MariaDB 重建或允许丢失）。
+
+### 1.4 从 SQLite 迁移到 MariaDB + Redis
 
 ```bash
-# 构建镜像
-docker build -t echo-server:v2 .
+# 1. 演练: 检查目标库结构、估算耗时
+echo-server store migrate --from sqlite --to mariadb_redis --dry-run
 
-# 运行完整联邦节点
-docker run -d --name echo-node \
-  --restart unless-stopped \
-  -p 7443:7443/tcp \
-  -p 7443:7443/udp \
-  echo-server:v2 --bind 0.0.0.0:7443
+# 2. 全量复制 (服务继续运行)
+echo-server store migrate --from sqlite --to mariadb_redis --copy
 
-# 运行社区公益打洞引导节点
-docker run -d --name echo-rendezvous \
-  --restart unless-stopped \
-  -p 7444:7444/tcp \
-  -p 7444:7444/udp \
-  echo-server:v2 --public-rendezvous --bind 0.0.0.0:7444
+# 3. 进入只读维护窗口并增量追平, 校验摘要
+echo-server store migrate --from sqlite --to mariadb_redis --finalize
+
+# 4. 修改配置 backend = "mariadb_redis" 并重启
 ```
 
-### 1.3 防火墙与端口放行建议
+### 1.5 公益打洞引导节点
+
+```bash
+./target/release/echo-server --public-rendezvous --bind 0.0.0.0:7444
+# 或
+docker run -d --name echo-rendezvous --restart unless-stopped \
+  -p 7444:7444/tcp -p 7444:7444/udp \
+  echo-server:v2.1 --public-rendezvous --bind 0.0.0.0:7444
+```
+
+### 1.6 防火墙与端口
 
 | 端口 / 协议 | 用途 | 备注 |
 | :--- | :--- | :--- |
-| `7443/UDP` | QUIC (TLS 1.3) 主传输与打洞引导 | 建议优先放行 UDP |
-| `7443/TCP` | `EchoFrameV2` 帧通道 / UDP 受阻回退 | 兼容企业严格防火墙环境 |
-| `3478/UDP`（出站） | 客户端访问公共 STUN 池 | 仅用于本机公网反射地址探测 |
+| `7443/UDP` | QUIC 主传输、打洞协调、兜底中继 | 优先放行 |
+| `7443/TCP` | TLS 1.3 WebSocket / TCP 回退 | 兼容严格防火墙 |
+| `7444/UDP+TCP` | 公益打洞引导节点（可选） | — |
+| `3306/TCP`、`6379/TCP` | MariaDB / Redis | **仅内网**，禁止公网暴露 |
+| `3478/UDP`（客户端出站） | 公共 STUN | 探测公网反射地址 |
 
 ---
 
-## 2. 桌面端与前端客户端运行与打包
+## 2. 构建 Flutter 客户端
 
-### 2.1 纯前端交互开发（Mock IPC 模式）
+### 2.1 构建流程总览
 
-在无原生 WebView 环境下即可零配置运行完整类 Telegram 三栏响应式 UI：
-
-```bash
-npm --prefix apps/echo-client install
-npm --prefix apps/echo-client run dev
-# 浏览器打开 http://localhost:1420
+```mermaid
+flowchart LR
+    A["1. cargo build --release<br/>6 个 Rust 动态库"] --> B["2. 生成 BLAKE3 清单<br/>libs.manifest"]
+    B --> C["3. 复制动态库到平台目录"]
+    C --> D["4. flutter build linux / windows / apk"]
+    D --> E["5. 签名与打包<br/>AppImage / deb / MSIX / APK / AAB"]
 ```
 
-### 2.2 构建 Tauri v2 原生桌面客户端（Linux / Windows）
-
-确保已安装平台依赖（Linux 需 `webkit2gtk-4.1`、`libssl-dev`；Windows 需 MSVC Build Tools）：
+### 2.2 纯 UI 开发（无需编译 Rust）
 
 ```bash
-# 1. 构建前端生产包
-npm --prefix apps/echo-client run build
+cd apps/echo_flutter
+flutter pub get
+flutter run -d linux --dart-define=ECHO_API=mock
+```
 
-# 2. 构建 5 个原生动态库（Release）
-cargo build --release -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib
+### 2.3 Linux
 
-# 3. 验证 libecho_storage.so 零泄漏 sqlite3_* 导出符号（Linux）
+```bash
+cargo build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib
 nm -D target/release/libecho_storage.so | grep sqlite3_ || echo "OK: ZERO sqlite3_ symbols"
 
-# 4. 启动/构建 Tauri v2 桌面宿主
-cargo build --release -p echo-client-tauri --features desktop-app
+cd apps/echo_flutter
+flutter build linux --release
+# 构建脚本 (scripts/bundle_linux.sh) 会将 target/release/libecho_*.so 与 libs.manifest
+# 复制到 build/linux/x64/release/bundle/lib/
 ```
 
----
+### 2.4 Windows
 
-## 3. Android 移动端构建准备
+```powershell
+cargo build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib
+cd apps/echo_flutter
+flutter build windows --release
+# scripts/bundle_windows.ps1 将 echo_*.dll 与 libs.manifest 复制到
+# build/windows/x64/runner/Release/ (与 echo.exe 同目录, 配合 LOAD_LIBRARY_SEARCH_APPLICATION_DIR)
+```
+
+### 2.5 Android
 
 ```bash
-# 安装 Rust Android 编译目标
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+cargo install cargo-ndk
 
-# 配置 ANDROID_HOME 与 NDK_HOME 后初始化并构建
-cd apps/echo-client
-npx tauri android init
-npx tauri android build
+# 构建并输出到 jniLibs
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+  -o apps/echo_flutter/android/app/src/main/jniLibs \
+  build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host
+
+cd apps/echo_flutter
+flutter build apk --release          # 或 flutter build appbundle --release
 ```
 
-> 移动端开启 `Always-On Direct` 或 `Full Mesh Node` 档位时，需在系统设置中授予前台常驻服务通知与电池优化白名单，以确保锁屏后台 NAT 定时保活心跳持续维持洞口。
+> 开启 `Always-On Direct` 或 `Full Mesh Node` 档位时，用户需在系统设置中授予前台服务通知权限并将 ECHO 加入电池优化白名单，以保证锁屏后 NAT 心跳与路由中转持续运行。
 
 ---
 
-## 4. 进阶用户 / 软路由大上行节点配置建议
+## 3. 进阶用户 / 软路由 / 大上行节点建议
 
-- 拥有 **x86 软路由、企业网关、NAS 或独立服务器** 的进阶用户，可在客户端 **全局设置 -> 组网与电源策略** 中：
-  1. 勾选 **自愿加入全网公共打洞** / **自愿开放公共盲中继**（仅盲转 ECHO 内部加密帧，绝不作为外网出口代理）；
-  2. 勾选 **跳过 20 分钟稳定度预热**（适用于 7x24h 常驻主机）；
-  3. 勾选 **`Uncapped / Power-User Override`**，解除默认家用光猫保护上限（`192` 并发槽位 / `30 次/秒`），由系统 `ulimit -n` 与物理上行带宽直接决定承载能力。
+客户端 **设置 → 组网与电源策略** 中：
+
+1. **拓扑策略**：保持 `Auto`，或手动选择 `MeshMultiHop` / `Tree` / `Hybrid`（见 [PLAN.md §7.4](./PLAN.md#74-自适应覆盖网路由网状多跳--树状--混合拓扑)）。
+2. 勾选 **自愿加入全网公共打洞** / **自愿开放公共中继**（仅转发 ECHO 内部加密帧，绝不作为外网出口代理）。
+3. 7x24h 常驻主机可勾选 **跳过 20 分钟稳定度预热**。
+4. 勾选 **`Uncapped / Power-User Override`** 解除默认家用光猫保护上限（`128~256` 并发槽位 / `30 次/秒` / 树扇出 `16`），由系统 `ulimit -n` 与物理上行带宽决定承载能力。

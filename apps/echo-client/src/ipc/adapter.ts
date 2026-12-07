@@ -7,6 +7,7 @@ import type {
   CryptoPresetId,
   CryptoSuiteInfo,
   NetworkPowerSettings,
+  NodeConnectionStatus,
 } from "../types/echo";
 
 export const CRYPTO_PRESETS: Record<Exclude<CryptoPresetId, "CustomMixSpec">, CryptoSuiteInfo> = {
@@ -68,6 +69,9 @@ export interface EchoIpcAdapter {
   getQrPairingSas(): Promise<{ pairId: string; sasEmojis: [string, string, string, string] }>;
   getNetworkSettings(): Promise<NetworkPowerSettings>;
   saveNetworkSettings(next: NetworkPowerSettings): Promise<NetworkPowerSettings>;
+  connectNode(address: string): Promise<NodeConnectionStatus>;
+  getNodeStatus(): Promise<NodeConnectionStatus>;
+  syncMailbox(conversationId: string): Promise<ChatMessage[]>;
 }
 
 /**
@@ -278,6 +282,14 @@ export class MockIpcAdapter implements EchoIpcAdapter {
     uncappedOverride: false,
   };
 
+  private nodeStatus: NodeConnectionStatus = {
+    connected: false,
+    address: "127.0.0.1:7443",
+    rttMs: null,
+    lastError: null,
+    syncedCount: 0,
+  };
+
   async listAccounts(): Promise<AccountSummary[]> {
     return [...this.accounts];
   }
@@ -440,5 +452,24 @@ export class MockIpcAdapter implements EchoIpcAdapter {
   async saveNetworkSettings(next: NetworkPowerSettings): Promise<NetworkPowerSettings> {
     this.netSettings = { ...next };
     return { ...this.netSettings };
+  }
+
+  async connectNode(address: string): Promise<NodeConnectionStatus> {
+    this.nodeStatus = {
+      connected: true,
+      address: address.trim(),
+      rttMs: 1,
+      lastError: null,
+      syncedCount: this.nodeStatus.syncedCount,
+    };
+    return { ...this.nodeStatus };
+  }
+
+  async getNodeStatus(): Promise<NodeConnectionStatus> {
+    return { ...this.nodeStatus };
+  }
+
+  async syncMailbox(conversationId: string): Promise<ChatMessage[]> {
+    return [...(this.messages[conversationId] ?? [])];
   }
 }

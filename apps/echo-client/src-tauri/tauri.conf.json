@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' echo-media:; connect-src 'ipc:' http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' echo-media: data:; media-src 'self' echo-media:; object-src 'none'; frame-ancestors 'none'"
+      "csp": "default-src 'self' echo-media:; connect-src ipc: http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' echo-media: data:; media-src 'self' echo-media:; object-src 'none'; frame-ancestors 'none'"
     }
   }
 }

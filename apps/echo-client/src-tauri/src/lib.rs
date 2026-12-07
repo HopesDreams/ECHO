@@ -10,8 +10,9 @@
 #![warn(missing_docs)]
 
 pub mod commands;
-#[cfg(feature = "desktop-app")]
+#[cfg(any(feature = "desktop-app", feature = "desktop-dev"))]
 pub mod desktop;
+pub mod node_client;
 
 use std::collections::HashMap;
 

@@ -104,3 +104,11 @@ export interface NetworkPowerSettings {
   natGuardMaxSlots: number;
   uncappedOverride: boolean;
 }
+
+export interface NodeConnectionStatus {
+  connected: boolean;
+  address: string;
+  rttMs: number | null;
+  lastError: string | null;
+  syncedCount: number;
+}

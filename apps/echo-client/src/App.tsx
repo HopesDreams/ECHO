@@ -19,6 +19,7 @@ import type {
   EchoThemeV2,
   FolderId,
   NetworkPowerSettings,
+  NodeConnectionStatus,
 } from "./types/echo";
 
 const defaultAdapter = createDefaultIpcAdapter();
@@ -51,6 +52,13 @@ export const App: React.FC<AppProps> = ({ adapter = defaultAdapter }) => {
     "💎",
   ]);
   const [netSettings, setNetSettings] = useState<NetworkPowerSettings | null>(null);
+  const [nodeStatus, setNodeStatus] = useState<NodeConnectionStatus>({
+    connected: false,
+    address: "127.0.0.1:7443",
+    rttMs: null,
+    lastError: null,
+    syncedCount: 0,
+  });
   const [activeTheme, setActiveTheme] = useState<EchoThemeV2>(MIDNIGHT_OUROBOROS_THEME);
   const [mobileShowStage, setMobileShowStage] = useState(false);
 
@@ -67,6 +75,8 @@ export const App: React.FC<AppProps> = ({ adapter = defaultAdapter }) => {
       setSasEmojis(sas.sasEmojis);
       const net = await adapter.getNetworkSettings();
       setNetSettings(net);
+      const st = await adapter.getNodeStatus();
+      setNodeStatus(st);
     })();
   }, [adapter]);
 
@@ -193,6 +203,31 @@ export const App: React.FC<AppProps> = ({ adapter = defaultAdapter }) => {
   const handleRevokeDevice = async (deviceId: string) => {
     await adapter.revokeDevice(activeAccountId, deviceId);
     setDevices(await adapter.listActiveDevices(activeAccountId));
+  };
+
+  // Auto-sync offline mailbox every 2 seconds while connected to a live `echo-server`
+  useEffect(() => {
+    if (!nodeStatus.connected || !activeConvId) return;
+    const timer = window.setInterval(() => {
+      void (async () => {
+        const updated = await adapter.syncMailbox(activeConvId);
+        setMessages(updated);
+        const st = await adapter.getNodeStatus();
+        setNodeStatus(st);
+        const convs = await adapter.listConversations(activeAccountId);
+        setConversations(convs);
+      })();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [adapter, nodeStatus.connected, activeConvId, activeAccountId]);
+
+  const handleConnectNode = async (address: string) => {
+    const st = await adapter.connectNode(address);
+    setNodeStatus(st);
+    if (st.connected && activeConvId) {
+      const updated = await adapter.syncMailbox(activeConvId);
+      setMessages(updated);
+    }
   };
 
   const handleSaveNetwork = async (next: NetworkPowerSettings) => {
@@ -344,13 +379,24 @@ export const App: React.FC<AppProps> = ({ adapter = defaultAdapter }) => {
                 </div>
               </div>
 
-              <button
-                className="pqc-badge-btn"
-                onClick={() => setInspectorOpen((prev) => !prev)}
-                title="展开/收起本会话专属详情与安全配置"
-              >
-                🛡️ {activeConversation.suite.preset} · {activeConversation.suite.kem}
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button
+                  className="btn-secondary"
+                  onClick={() => setGlobalSettingsOpen(true)}
+                  title="配置并连接 echo-server 节点"
+                >
+                  {nodeStatus.connected
+                    ? `🟢 节点 ${nodeStatus.rttMs ?? 0}ms`
+                    : "⚪ 连接节点"}
+                </button>
+                <button
+                  className="pqc-badge-btn"
+                  onClick={() => setInspectorOpen((prev) => !prev)}
+                  title="展开/收起本会话专属详情与安全配置"
+                >
+                  🛡️ {activeConversation.suite.preset} · {activeConversation.suite.kem}
+                </button>
+              </div>
             </header>
 
             <div className="message-viewport" ref={msgScrollRef}>
@@ -482,9 +528,11 @@ export const App: React.FC<AppProps> = ({ adapter = defaultAdapter }) => {
           devices={devices}
           sasEmojis={sasEmojis}
           networkSettings={netSettings}
+          nodeStatus={nodeStatus}
           activeTheme={activeTheme}
           onRevokeDevice={handleRevokeDevice}
           onSaveNetwork={handleSaveNetwork}
+          onConnectNode={handleConnectNode}
           onSelectTheme={handleSelectTheme}
         />
       )}
