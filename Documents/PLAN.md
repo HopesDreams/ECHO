@@ -149,21 +149,42 @@ sequenceDiagram
 - 主传输层采用 **QUIC（基于 `quinn` / TLS 1.3）**，天生具备多路复用无队头阻塞（大文件分片与文字聊天并行不卡顿）、连接迁移（Android 切换 Wi-Fi / 移动网络不断连）；在 UDP 受阻企业网络自动回退至 **TLS 1.3 WebSocket / TCP**。
 - 二进制帧 `EchoFrameV2`：`Magic(2B: 0xEC 0x4F) | Version(1B: 0x02) | Flags(1B: 压缩算法 Zstd/LZ4/None + 分片标志) | StreamType(1B: Control/Chat/Sync/FileChunk/CallSignaling) | PayloadLen(4B BigEndian) | Protobuf Envelope`。
 
-#### 4.2 公共/公益节点打洞与在线设备 Mesh 自组网（辅助打洞 + 受限盲中继）
+#### 4.2 公共/公益节点打洞与在线设备 Mesh 自组网（解耦互助打洞与盲中继）
 - **双层公益打洞基础设施**：
   1. **全球公共标准 STUN 节点池**：客户端内置高可用公共 STUN（如 Cloudflare STUN 等，支持用户自定义增删），零成本探测本机公网反射地址与 NAT 类型（全锥型 / 受限锥型 / 对称型 / 原生 IPv6），不接触任何账号与聊天数据。
   2. **社区公益信令引导模式（`echo-server --public-rendezvous`）**：轻量级公益部署模式，仅转发数百字节的加密打洞坐标包、不落盘任何业务数据，允许社区志愿者极低成本共建打洞协调池。
-- **在线设备 Mesh 协作（Peer Introducer & Blinded Circuit Relay）**：
-  - 具备公网可达能力（原生 IPv6、公网 IPv4、UPnP/NAT-PMP 映射或 Full-Cone NAT）的在线桌面客户端可晋升为 Mesh 协作节点：
-    - **辅助打洞牵线人（`DCUtR` Introducer）**：协助两个内网设备校准毫秒级 RTT 并发起并发 QUIC UDP 穿透，**直连建立后立即退出**，零持续带宽开销；
-    - **盲中继跳板（Peer `Circuit Relay v2`）**：在双端对称型 NAT（Symmetric NAT）且无 IPv6 的极端网络下，自动借用同群公网设备或志愿桌面节点转发加密流（支持大文件多路径分片并行中继），不可用时再平滑回退至归属节点中继。
-  - **四道安全与体验护栏**：
-    1. **硬件与电量分级**：Android 移动端在电池供电或移动蜂窝网络下固定为**叶子节点（Leaf Node）**，严禁充当他人流量中继；仅插电桌面端可按用户授权档位（`仅辅助打洞 [默认]` / `仅好友与同群中继` / `公益限速中继`）参与协作。
-    2. **零信任盲路由（Blinded Circuit Token）**：外层使用一次性盲化路由令牌隐藏通信双方真实 `uid@node`，内层始终为抗量子端到端密文，中继设备既看不到明文也无法还原身份关系。
-    3. **IP 隐私护盾（IP-Shield）**：支持在全局、公开大群或单聊级别开启“对非信任联系人隐藏真实 IP / 强制走隔跳中继（公益跳板或归属节点）”。
-    4. **Reservation 配额与速率限制**：对单条匿名中继电路强制设置并发连接数、速率上限与单次流量配额，防御带宽洪泛滥用。
+- **将“辅助打洞”与“流量中继”解耦的 Mesh 协作角色**：
+  - **轻量辅助打洞牵线人（`DCUtR` Mutual-Peer Introducer —— 桌面端与手机端均可胜任）**：
+    - 全程仅转发 3~5 个加密坐标与 RTT 毫秒倒计时同步小包（单次总流量仅 **`1 ~ 2 KB`**、耗时 **`< 0.5 秒`**，直连打通后立即退出）。
+    - 支持**熟人连接图互助牵线**：即便手机自身也在 NAT 内网且无公网固定 IP，只要此刻已与 `A` 和 `B` 保持活跃连接（`A <-> M <-> B`），即可复用现成 QUIC 通道协助 `A` 与 `B` 并发穿透直连；仅对已建立连接的好友/同群邻居生效，配微型令牌桶防滥用（默认上限 `10 次/分钟`、单包 `<= 2 KiB`）。
+  - **受限盲中继跳板（Peer `Circuit Relay v2`）**：
+    - 在双端对称型 NAT（Symmetric NAT）且无 IPv6 的极端网络下，借用同群公网设备或志愿协作节点转发加密流（支持大文件多路径分片并行中继），不可用时平滑回退至归属节点中继。
+- **用户全自主电源与 Mesh 协作四档策略（`MobilePowerMeshPolicy` —— 决策权完全交给用户，允许自愿牺牲续航换取常驻直连或全功能中继）**：
+  | 策略档位 | 适用人群与定位 | 定时心跳保活打洞 | 辅助打洞（`1~2 KB`） | 流量盲中继与 `GossipSub` 树干 |
+  | :--- | :--- | :--- | :--- | :--- |
+  | `Eco`（极致省电） | 极端续航敏感用户 | 仅前台活跃会话发送，锁屏即挂起转离线信箱 | 关闭 | 关闭（纯叶子节点） |
+  | `Smart`（智能均衡，默认） | 日常手机/桌面均衡体验 | 亮屏前台与插电 Wi-Fi 持续保活；电池锁屏收缩空闲心跳 | 前台活跃期默认开启（零额外基带唤醒耗电） | 桌面端按授权开启；手机仅在插电+Wi-Fi 且手动勾选时开启 |
+  | `Always-On Direct`（后台常驻直连） | 追求零掉线、秒收 P2P 消息 | 申请 Android 前台常驻服务 + `WakeLock`/`WifiLock` + 电池优化白名单，**锁屏后台仍全天候按设定周期发送定时心跳死守洞口** | 全天候开启 | 关闭（避免替他人扛大流量） |
+  | `Full Mesh Node`（硬核全功能节点） | 极客/备用机/去中心化共建者（允许高耗电） | 全天候高频心跳维持全网洞口与邻接表 | 全天候开启 | **完全解除移动端叶子限制**：允许担任 `GossipSub` 树干并开放 `Circuit Relay v2` 盲中继（可单独开关蜂窝流量许可与自定义限速） |
+- **其余三道安全与防滥用护栏**：
+  1. **零信任盲路由（Blinded Circuit Token）**：外层使用一次性盲化路由令牌隐藏通信双方真实 `uid@node`，内层始终为抗量子端到端密文，中继设备既看不到明文也无法还原身份关系。
+  2. **IP 隐私护盾（IP-Shield）**：支持在全局、公开大群或单聊级别开启“对非信任联系人隐藏真实 IP / 强制走隔跳中继（公益跳板或归属节点）”。
+  3. **Reservation 配额与速率限制**：对单条匿名中继电路强制设置并发连接数、速率上限与单次流量配额，防御带宽洪泛滥用。
 
-#### 4.3 群聊自适应分级连接拓扑（Full Mesh + P2P GossipSub 覆盖网）
+#### 4.3 定时心跳保活打洞映射与无桌面纯移动端组网
+- **定时心跳包维持 NAT 打洞映射（`HeartbeatScheduler`）**：
+  - 运营商 CGNAT 与家用路由器常在 **`20 ~ 30 秒`** 静默后回收 UDP 映射表项。`echo-net` 内置定时保活心跳引擎以维持已打通的 P2P 洞口不失效：
+    1. **QUIC 原生帧级保活（`PING + PADDING`）**：复用已建立的 QUIC 加密隧道发送极小保活帧（几十字节，附带轻量随机 `PADDING` 防流量指纹识别）。
+    2. **自适应 NAT 超时探测 + 用户手动强制周期**：切换 Wi-Fi `SSID` 或 4G/5G 基站后，默认以安全保守间隔（蜂窝网 **`15 秒`** / Wi-Fi **`25 秒`**）起跳并可选自动探测网关真实 UDP 超时阈值以动态拉长间隔；同时在设置页开放**手动强制周期（`10s` / `15s` / `25s` / `45s` / 自定义秒数）**，用户可按网络环境与续航偏好完全自主决定。
+    3. **蜂窝基带对齐批量突发（Heartbeat Coalescing）**：将本机同时维持的多个 P2P 洞口心跳强制对齐到同一时间槽（附加 `±500ms` 微抖动防全网共振）一次性突发发出，让移动基带“唤醒 1 次续命全部洞口、随后整段休眠”，在开启 `Always-On Direct` / `Full Mesh Node` 常驻保活时可降低 60%+ 基带尾态耗电。
+    4. **洞口失效瞬时自愈与连接迁移**：连续 2 个心跳周期未收到 `ACK` 或本机 Wi-Fi <-> 5G 切换触发 IP 变更时，立即发起 QUIC `PATH_CHALLENGE` 连接迁移或通过现成互助邻居/引导节点后台毫秒级静默重打洞。
+- **无桌面设备（100% 纯移动端）四级自适应组网链路**：
+  1. **同局域网 / 热点直连**：通过本地 `mDNS` 发现同路由器或热点下的手机，零外网建立局域网高速 QUIC 直连。
+  2. **4G/5G 原生公网 IPv6 并发穿透 & Wi-Fi 锥型打洞**：利用移动网络普遍分配的公网单播 IPv6 地址，经公益引导节点/归属节点同步毫秒窗口双向互发 QUIC UDP 握手包（Simultaneous Open），直接穿透运营商有状态防火墙建立手机间 1 跳直连。
+  3. **协作手机互助牵线与盲中继**：借用同群/好友已连上的活跃手机执行 `DCUtR` 牵线；若遇到双端严格对称 IPv4 CGNAT 且无 IPv6，优先借用群内开启 `Full Mesh Node`（或插电 Wi-Fi 协作）的手机盲中继。
+  4. **归属节点与限速公益微中继兜底**：无可用协作端时，在超时（如 `800ms`）后无感回退至归属节点 `echo-server` 盲转发或社区限速纯文字/信令公益微中继（`128 Kbps`）。
+
+#### 4.4 群聊自适应分级连接拓扑（Full Mesh + P2P GossipSub 覆盖网）
 
 ```mermaid
 flowchart LR
@@ -173,21 +194,22 @@ flowchart LR
         A1 <--> A3
     end
 
-    subgraph LargeGroup["中大型群 (9 ~ 数千人): P2P GossipSub 稀疏覆盖网"]
-        S1["桌面公网节点 (Super-Peer)"] <--> M1["移动端 1 (Leaf)"]
+    subgraph LargeGroup["中大型群 (9 ~ 数千人): 自适应 P2P GossipSub / 虚拟树根"]
+        S1["公网桌面端 / Full-Mesh 手机 / 节点虚拟树根"] <--> M1["移动端 1 (Leaf)"]
         S1 <--> M2["移动端 2 (Leaf)"]
-        S1 <--> S2["桌面节点 2"]
-        S2 <--> M3["桌面节点 3"]
+        S1 <--> S2["协作节点 2"]
+        S2 <--> M3["桌面端 3"]
         S2 <--> M4["移动端 4 (Leaf)"]
         M1 -.->|"懒惰摘要 Gossip 补缺"| S2
     end
 ```
 
 1. **微型群（`<= 8` 台在线设备）**：在线设备两两建立 QUIC P2P `Full Mesh` 直连，1 跳最低延迟。
-2. **中大型群（`9 ~ 数千人`）**：自动切换为 **`GossipSub` 稀疏局部 Mesh + 动态广播生成树**（每个在线设备仅维护 `D ≈ 6` 个邻居连接，公网可达桌面端优先担任高扇出树干，移动端固定为叶子节点）；PQ-MLS 加密群消息沿生成树在 `O(log N)` 跳内扇出全群，辅以懒惰消息摘要 Gossip 自动检测并向邻居补拉丢包。
-3. **离线群成员兜底**：群密文与 MLS `Commit` 密钥树演进包同步写入归属节点离线信箱（及群内在线桌面端短期高可用缓存池），离线设备上线后一键拉取补齐。
+2. **中大型群（`9 ~ 数千人`）**：自动切换为 **`GossipSub` 稀疏局部 Mesh + 动态广播生成树**（每个在线设备仅维护 `D ≈ 6` 个邻居连接，公网可达桌面端与开启 `Full Mesh Node` 的手机优先担任高扇出树干）；PQ-MLS 加密群消息沿生成树在 `O(log N)` 跳内扇出全群，辅以懒惰消息摘要 Gossip 自动检测并向邻居补拉丢包。
+3. **纯手机中大型群无桌面降级（Virtual Super-Peer）**：当群内既无桌面端也无开启 `Full Mesh Node` 的手机时，自动将归属节点的零知识群广播扇出器挂载为 `GossipSub` 的**虚拟树根（Virtual Super-Peer）**，前台活跃手机仅维持低度数（`D = 2 ~ 3`）互传，避免普通手机充当树干锁屏断流；一旦有桌面端或 `Full Mesh Node` 手机上线，自动动态卸载回 P2P Mesh 树。
+4. **离线群成员兜底**：群密文与 MLS `Commit` 密钥树演进包同步写入归属节点离线信箱（及群内在线协作端短期高可用缓存池），离线设备上线后一键拉取补齐。
 
-#### 4.4 加密离线信箱（Offline Encrypted Mailbox）：来源真实性与唯一性保证
+#### 4.5 加密离线信箱（Offline Encrypted Mailbox）：来源真实性与唯一性保证
 - **消息来源真实性（两层防伪 + 隐私兼顾）**：
   1. **第 1 层 — 服务端准入层（防垃圾滥投且不泄露社交图谱）**：已建立关系的好友与群成员采用基于盲化能力的投递令牌（**Sealed Sender `DeliveryCapability` Token**，绑定子队列 `queue_id` 的一次性 HMAC/盲签名证明）。离线信箱服务端可验证“投递者持有接收方签发的合法授权”并支持按队列单独吊销泄露令牌，但**无法获知发送方真实 `uid@node`**；未建立好友关系的首条打招呼/PQXDH 握手请求进入独立配额隔离的 `StrangerRequestBox`，强制要求联邦归属节点背书或轻量客户端工作量证明（Client Puzzle PoW）限流防刷。
   2. **第 2 层 — 客户端端到端密码学验真层（零信任服务端）**：接收端绝不信任信箱服务端声称的任何元数据。首包通过 **PQXDH 握手内嵌的 `AccountRootKey` 双重签名 `DeviceCertificate`（`Ed25519 + ML-DSA`）** 验真发送者身份与设备合法性；单聊后续消息由 **SPQR 棘轮共享 AEAD 密钥 + 绑定双方设备与序号的 `AAD`** 认证（关键控制指令额外附带设备双重签名）；群聊离线消息通过 **PQ-MLS 成员树叶子节点的混合数字签名 + `MembershipTag`** 严格验真，服务端或中继节点无法伪造或冒充任何来源。
@@ -196,7 +218,7 @@ flowchart LR
   2. **第 2 级 — 棘轮单次密钥即用即焚（密码学防重放核心）**：单聊 SPQR 棘轮每条消息对应唯一的 `(pq_epoch, dh_pub, chain_index)` 派生密钥 `K_msg`，群聊 PQ-MLS `SecretTree` 对应唯一的 `(epoch, leaf_index, generation)` 一次性密钥；**密钥一旦成功解密一次即在内存中执行 `Zeroize` 清零并在滑动重放位图中标记已消费**（乱序跳过密钥窗口亦在首次消费或过期后立即擦除）。即便恶意服务端篡改外层 `envelope_id` 重新投递旧密文，也会在密码学层被 `O(1)` 确定性拒收。
   3. **第 3 级 — 客户端跨路径逻辑 ID 去重与墓碑防复活**：同一条消息可能同时经 **P2P 直连/GossipSub** 与 **离线信箱** 双路到达（或由名下其他设备自同步到达）。内层明文载荷携带绑定至 AEAD `AAD` 的全局逻辑消息 ID `msg_id (UUIDv7)`，本地 SQLCipher 强制 `UNIQUE(conversation_id, sender_uid, sender_device_id, msg_id)` 幂等合并；同时维护持久化 **`seen_msg_tombstones`（已撤回/阅后即焚墓碑环表）**，杜绝已焚毁或已撤回消息因延迟的离线/Mesh 副本到达而“复活”。
 
-#### 4.5 分片加密文件传输、消息交互增强与端到端实时音视频
+#### 4.6 分片加密文件传输、消息交互增强与端到端实时音视频
 - **分片加密文件传输与媒体预览**：
   - 大文件与高清原图按 `1 MiB` 切片，使用随机文件密钥计算 **BLAKE3 默克尔树（Merkle Tree）** 逐块 AEAD 加密，支持边下边播、断点续传与秒传去重校验；图片消息附带加密极小 `ThumbHash` 预览图。
 - **消息交互增强**：支持引用回复（Reply）、多次编辑（保留本地加密编辑历史标记）、双向撤回（SignedTombstone）、表情回应（Reactions）以及**阅后即焚（Disappearing Messages）**（客户端阅读后启动倒计时，到期触发 SQLCipher 扇区安全覆写清理并写入 `seen_msg_tombstones`）。
@@ -450,10 +472,10 @@ flowchart LR
 | `WP-0` | M1 | 根目录、`echo-ffi-abi`、`echo-proto` | 无 | 初始化 Cargo/pnpm 工作区、`deny.toml`、`EchoStatus`/`EchoHandle`/`echo_ffi_guard!` 契约、`EchoFrameV2` 编解码与 256B 填充、全量 `.proto` 模型 | `cargo check --workspace && cargo test -p echo-ffi-abi -p echo-proto && cargo clippy -p echo-ffi-abi -p echo-proto -- -D warnings` |
 | `WP-1A` | M1 | `echo-crypto` (`libecho_crypto`) | `WP-0` | 4 套预设档位 + `CustomMixSpec` 组合器、OPAQUE、24 词助记词金库、PQXDH/SPQR 棘轮、`mlock` 句柄池、`CryptoComputePool` 与 C-ABI 导出 | `cargo test -p echo-crypto --release && cargo build -p echo-crypto --lib`（含篡改拒验、重放拒解与基准 `< 0.8ms` 断言） |
 | `WP-1B` | M1 | `echo-storage` (`libecho_storage`) | `WP-0` | 静态隐藏符号 SQLCipher、`1 Writer + N Readers` WAL 连接池、群体提交合并器、跨路径 `msg_id` 唯一索引、`seen_msg_tombstones`、FTS5、`EncryptedChunkStore` 与 C-ABI 导出 | `cargo test -p echo-storage` + Linux 校验 `nm -D target/debug/libecho_storage.so \| grep sqlite3_` 为空 |
-| `WP-1C` | M3 | `echo-net` (`libecho_net`) | `WP-0` | `quinn` QUIC 4 级优先级流、公共 STUN 探测池、`DCUtR` 辅助打洞、`Circuit Relay v2` 桌面限流盲中继（含移动端叶子护栏）、分片文件流与 C-ABI 导出 | `cargo test -p echo-net`（含对称 NAT 回退盲中继、移动端拒绝中继与配额限流单测） |
+| `WP-1C` | M3 | `echo-net` (`libecho_net`) | `WP-0` | `quinn` QUIC 4 级优先级流、`heartbeat.rs`（自适应/手动周期 NAT 定时保活心跳与基带时间槽对齐突发）、公共 STUN 池、纯移动端 IPv6 并发穿透、熟人图 `DCUtR` 互助打洞、`Circuit Relay v2` 与四档 `MobilePowerMeshPolicy`、分片文件流与 C-ABI 导出 | `cargo test -p echo-net`（含 NAT 保活时间槽合并、对称 NAT 回退盲中继及四档功耗协作策略单测） |
 | `WP-2A` | M2 | `echo-server` | `WP-0`, `WP-1A` (rlib) | OPAQUE 认证服务、内存级零留存邮箱 OTP、`DeviceCertificate` 校验与吊销广播、PreKey 目录、`--public-rendezvous` 公益模式、Sealed-Sender 幂等离线信箱与 S2S 路由 | `cargo test -p echo-server`（含无令牌拒收、重复投递幂等、`BatchAck` 销毁测试） |
-| `WP-3B` | M3 | `apps/echo-client/src` | `WP-0` | 类 Telegram 三栏响应式 UI、多账号抽屉、虚拟化气泡流、抗量子混搭实验室、活跃设备管理页、`.echotheme.json` CSS 变量引擎（基于可切换 Mock IPC Adapter） | `pnpm --filter echo-client typecheck && pnpm --filter echo-client test && pnpm --filter echo-client build` |
+| `WP-3B` | M3 | `apps/echo-client/src` | `WP-0` | 类 Telegram 三栏响应式 UI、多账号抽屉、虚拟化气泡流、抗量子混搭实验室、活跃设备管理页、网络心跳与四档电源协作策略设置页、`.echotheme.json` CSS 变量引擎（基于可切换 Mock IPC Adapter） | `pnpm --filter echo-client typecheck && pnpm --filter echo-client test && pnpm --filter echo-client build` |
 | `WP-2B/3A` | M2~M3 | `echo-core` & `src-tauri` | `WP-1A/B/C`, `WP-2A`, `WP-3B` | `DynamicLibLoader`（防劫持加载 + BLAKE3 校验）、扫码跨设备 P2P 历史迁移、Sesame 多端扇出、单聊实网打通、`echo-media://` 流式协议与二进制 Tauri Channel 联调 | `cargo test -p echo-core --test e2e_multidevice_p2p` + `cargo tauri build --no-bundle` |
-| `WP-4` | M4 | `echo-crypto` / `echo-net` / `echo-core` / UI | `WP-2B/3A` | `PQ-MLS` 群成员树 + 自适应 Full-Mesh/`GossipSub` 覆盖网、1 MiB BLAKE3 Merkle 分片断点续传、会话文件夹、本地 FTS5 密文检索与阅后即焚清理器 | `cargo test --workspace --test e2e_group_gossip_mls_files` |
-| `WP-5` | M5 | `echo-av` (`libecho_av`) + Android | `WP-2B/3A` | 懒加载 `libecho_av`（WebRTC/QUIC Media + Opus/VP9/AV1 + `SFrame` + 4-Emoji 安全核验）、Android 端触摸手势导航、相机扫码与后台保活适配 | `cargo test -p echo-av` + `cargo tauri android build`（验证未通话时不加载 `libecho_av`） |
+| `WP-4` | M4 | `echo-crypto` / `echo-net` / `echo-core` / UI | `WP-2B/3A` | `PQ-MLS` 群成员树 + 自适应 Full-Mesh/`GossipSub`（含纯手机无桌面虚拟树根降级）、1 MiB BLAKE3 Merkle 分片断点续传、会话文件夹、本地 FTS5 密文检索与阅后即焚清理器 | `cargo test --workspace --test e2e_group_gossip_mls_files` |
+| `WP-5` | M5 | `echo-av` (`libecho_av`) + Android | `WP-2B/3A` | 懒加载 `libecho_av`（WebRTC/QUIC Media + Opus/VP9/AV1 + `SFrame` + 4-Emoji 安全核验）、Android 触摸导航、相机扫码、前台常驻服务 / `WakeLock` / 电池优化白名单适配（支撑 `Always-On Direct` / `Full Mesh Node` 常驻保活） | `cargo test -p echo-av` + `cargo tauri android build`（验证未通话时不加载 `libecho_av`） |
 | `WP-6` | M6 | `echo-wasm-host` (`libecho_wasm_runtime`) + 打包 | `WP-2B/3A` | 懒加载 `libecho_wasm_runtime`（`wasmtime` Fuel/内存配额 WIT 沙箱 + 示例斜杠模组）、主题包聊天内导入导出、新版技术文档与跨平台发布流水线 | `cargo test -p echo-wasm-host` + `cargo deny check` + `cargo clippy --workspace -- -D warnings` |
