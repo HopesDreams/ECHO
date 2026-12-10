@@ -1,0 +1,36 @@
+[package]
+name = "echo-bridge"
+description = "ECHO v2.1 libecho_bridge: FRB v2 Dart FFI boundary, echo-core orchestration, theme validator, and 127.0.0.1 single-use-token loopback media streamer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "echo_bridge"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+echo-ffi-abi = { workspace = true }
+echo-proto = { path = "../echo-proto" }
+echo-crypto = { path = "../echo-crypto" }
+echo-storage = { path = "../echo-storage" }
+echo-net = { path = "../echo-net" }
+echo-core = { workspace = true }
+blake3 = "1.5"
+getrandom = "0.2"
+serde = { workspace = true }
+serde_json = "1.0"
+subtle = "2.6"
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { version = "1.11", features = ["v7", "serde"] }
+zeroize = { version = "1.8", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3.15"
+
+[lints]
+workspace = true

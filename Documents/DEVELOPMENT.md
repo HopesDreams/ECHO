@@ -3,7 +3,7 @@
 本文档面向参与 **ECHO v2.1** 开发的开发者与 AI Agent，涵盖环境搭建、Monorepo 目录、开发工作流、动态库 C-ABI 规范、安全与性能红线、构建测试命令以及工作包推进顺序。
 
 > 总体架构见 [PLAN.md](./PLAN.md)；通信协议与路由见 [CPHelp.md](./CPHelp.md)；主题与模组见 [ThemePackageHelp.md](./ThemePackageHelp.md)；部署与打包见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
-> 历史原型处置：旧版 C++17 / Qt6 QML 原型已归档至 `legacy-qt`；原 Tauri + React 客户端（`apps/echo-client` 与 Node/pnpm 前端工具链）**彻底弃用并直接从主分支移除**，`apps/echo_flutter` 为仓库唯一客户端。
+> `apps/echo_flutter` 为仓库唯一客户端，通过 `dart:ffi` 直接调用原生 `libecho_bridge`。
 
 ---
 
@@ -14,10 +14,8 @@
 | 工具 | 最低版本 | 用途 | 安装参考 |
 | :--- | :--- | :--- | :--- |
 | **Rust (`rustup` + `cargo`)** | `1.82+` | 动态库、协议层、`echo-bridge`、服务端 | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh` |
-| **Flutter SDK** | 内置 Dart `≥ 3.12.2` 的稳定版（`flutter_miuix` 的最低要求） | Flutter 客户端 | 官方 SDK 或 `fvm` |
-| **flutter_rust_bridge_codegen** | `2.x` | 生成 Dart ↔ Rust 绑定 | `cargo install flutter_rust_bridge_codegen` |
+| **Flutter SDK** | 内置 Dart `≥ 3.12.2` 的稳定版（`flutter_miuix` 的最低要求） | Flutter 客户端（直接经内置 `dart:ffi` 绑定 `libecho_bridge`） | 官方 SDK 或 Arch `flutter-bin` |
 | **cargo-deny** | `0.16+` | 许可证与 CVE 审计 | `cargo install --locked cargo-deny` |
-| **sqlx-cli** | `0.8+` | 服务端数据库迁移与编译期 SQL 校验 | `cargo install sqlx-cli --no-default-features --features sqlite,mysql` |
 | **Docker / Docker Compose** | 近期版本 | MariaDB + Redis 集成测试、服务端镜像 | 系统包管理器 |
 
 ### 1.2 平台原生依赖
@@ -30,7 +28,7 @@
 
 ```bash
 flutter doctor -v
-cargo --version && flutter_rust_bridge_codegen --version
+cargo --version && flutter --version
 cargo check --workspace
 ```
 
@@ -52,10 +50,10 @@ ECHO/
 │   ├── echo-av/                   # [cdylib 懒加载] libecho_av
 │   ├── echo-wasm-host/            # [cdylib 懒加载] libecho_wasm_runtime
 │   ├── echo-core/                 # [rlib] 客户端业务编排 (#![forbid(unsafe_code)])
-│   ├── echo-bridge/               # [cdylib] libecho_bridge: FRB API (v2.1)
+│   ├── echo-bridge/               # [cdylib] libecho_bridge: dart:ffi 生产级桥接入口
 │   └── echo-server/               # [bin] 服务端 (含 src/store/ 持久化抽象)
 └── apps/
-    └── echo_flutter/              # 唯一客户端: Flutter (旧 apps/echo-client 直接移除)
+    └── echo_flutter/              # 唯一官方客户端: Flutter + flutter_miuix + dart:ffi
 ```
 
 ### 2.1 依赖有向无环图（DAG）
@@ -97,17 +95,18 @@ flowchart BT
 
 ```mermaid
 flowchart LR
-    A["修改 crates/echo-bridge/src/api/*.rs"] --> B["flutter_rust_bridge_codegen generate"]
-    B --> C["生成 lib/infrastructure/bridge/*.dart"]
+    A["修改 crates/echo-bridge/src/production.rs 或 ffi.rs"] --> B["cargo build --release -p echo-bridge --lib"]
+    B --> C["更新 lib/infrastructure/bridge/frb_bridge_api.dart"]
     C --> D["application/ 层适配 EchoApi 接口"]
-    D --> E["presentation/ 层编写 Widget"]
-    E --> F["flutter run -d linux / windows / android"]
+    D --> E["presentation/ 层编写纯文字 Miuix Widget"]
+    E --> F["./scripts/build_linux.sh 或 flutter run -d linux"]
     F -->|"热重载 (仅 Dart 改动)"| E
-    F -->|"Rust 改动需重新编译"| A
+    F -->|"Rust 改动需重新编译动态库"| A
 ```
 
-- **纯 UI 开发**：`flutter run --dart-define=ECHO_API=mock` 使用 `MockEchoApi`，无需编译 Rust。
-- **FRB 绑定提交规范**：生成代码纳入版本库；CI 中重新生成并 `git diff --exit-code` 确认无差异。
+- **直连生产核心**：客户端默认且唯一通过 `dart:ffi` 加载 `libecho_bridge`（移除 Mock/演示账号），启动后由真实 OPAQUE 零知识认证解锁每账号独立 SQLCipher 数据库。
+- **UI 偏好持久化**：字体缩放、明暗模式、Monet 种子色、自定义 `.echotheme.json`、语言偏好（`localeCode`）与 HyperOS 4 液体玻璃参数（开关 / 预设 / 模糊半径 / 不透明度 / 描边 / 圆角）持久化到 `~/.config/echo/ui_prefs.json`（严格不包含密钥、令牌或聊天明文）。
+- **运行时热加载多语言（`.echolang.json`）**：放弃需重新编译的静态 ARB，内置 `zh-CN` / `en-US` 字典并通过 `Directory.watch()` 实时监听 `~/.config/echo/langs/*.echolang.json`（Windows `%APPDATA%\echo\langs\`）；支持外部语言包新增语种或局部覆盖内置文案、自动回退链（`当前包 -> fallback -> zh-CN -> key`），并可在设置页导出模板或粘贴 JSON 即刻生效。
 
 ### 3.2 服务端存储开发
 
@@ -187,17 +186,15 @@ cargo build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net 
 # 校验 libecho_storage 零泄漏 sqlite3_* 符号 (Linux)
 nm -D target/release/libecho_storage.so | grep sqlite3_ || echo "OK: ZERO sqlite3_ symbols"
 
-# ---------- FRB 绑定 ----------
-flutter_rust_bridge_codegen generate
-git diff --exit-code apps/echo_flutter/lib/infrastructure/bridge
+# ---------- Linux 一键生产构建 ----------
+./scripts/build_linux.sh
 
-# ---------- Flutter 客户端 ----------
+# ---------- Flutter 客户端检查与测试 ----------
 cd apps/echo_flutter
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d linux --dart-define=ECHO_API=mock     # 纯 UI 开发
-flutter test integration_test                        # 端到端 (需真实 Rust 库)
+flutter build linux --release
 
 # ---------- 服务端存储 ----------
 cargo test -p echo-server --features store-sqlite
@@ -216,19 +213,19 @@ sudo scripts/netsim/run_all.sh                       # netns 网络仿真 (CI �
 | 工作包 | 状态 | 模块 | 关键交付 |
 | :--- | :--- | :--- | :--- |
 | `WP-0` ~ `WP-6`（Rust 核心） | ✅ 已就绪 | Rust 底座 | 契约 / 加密基础 / 存储 / 网络传输 / 服务端基础 / 群聊 / 通话 / 模组宿主 |
-| `WP-7A` | ⏳ 待开始 | 清退旧端 + `crates/echo-bridge` | **删除 `apps/echo-client` 与 `pnpm-workspace.yaml`**；FRB API、`RustOpaque` 句柄、媒体零拷贝与回环流 |
-| `WP-7B` | ⏳ 待开始 | `apps/echo_flutter` | `flutter_miuix` 自适应 UI + 四维多选加密答题卡 + 拓扑状态页 + `MockEchoApi` |
-| `WP-7C` | ⏳ 待开始 | 平台集成 | Android 前台服务 / 扫码 / 生物识别 / 三平台打包 |
-| `WP-7D` | ⏳ 待开始 | 主题与模组渲染 | `EchoThemeTokens` + Widget 白名单卡片 |
-| `WP-8A` | ⏳ 待开始 | `echo-server/src/store` | `ServerStore` trait + SQLite 档（含分项 `alg_id` PreKey 表） |
-| `WP-8B` | ⏳ 待开始 | 同上 | MariaDB + Redis 档 |
-| `WP-8C` | ⏳ 待开始 | 运维 | 迁移工具、Compose 模板、备份 |
-| `WP-9A` | ⏳ 待开始 | `echo-net/src/route` | 环境探测 + 拓扑策略引擎 |
-| `WP-9B` | ⏳ 待开始 | 同上 | 网状多跳路由 |
-| `WP-9C` | ⏳ 待开始 | 同上 | 树状分发 |
-| `WP-9D` | ⏳ 待开始 | 同上 | 簇与混合拓扑 + 群聊集成 |
-| `WP-10A` | ⏳ 待开始 | `echo-crypto` | 四维多选加密组合器（$N$-KEM / $m$-SIG / $p$-AEAD / $q$-KDF）+ 多 PQC 轮转棘轮 |
-| `WP-10B` | ⏳ 待开始 | `echo-crypto` / `echo-core` | 模块化分项 PreKey 池、按需子密钥握手与多选交集协商 |
-| `WP-11` | ⏳ 待开始 | 全局 | 三端全链路联调、性能核验、签名发布 |
+| `WP-7A` | ✅ 已完成 | `crates/echo-bridge` | 生产级 `ProductionEngine`（OPAQUE / BIP-39 / SQLCipher）、零依赖 `dart:ffi` C-ABI、`127.0.0.1` 256-bit 一次性令牌 HTTP Range 回环流、主题校验 |
+| `WP-7B` | ✅ 已完成 | `apps/echo_flutter` | `flutter_miuix` 纯文字自适应 UI、认证页（登录/注册/24 词助记词/恢复）、设置页（字体缩放/主题色/HyperOS 4 液体玻璃参数持久化）、四维多选加密答题卡、拓扑状态与设备管理 |
+| `WP-7C` | ✅ 已完成 | 平台集成 | Android 前台保活服务 (`EchoForegroundService`) / `FLAG_SECURE` / Linux & Windows 原生动态库打包钩子与 `scripts/build_linux.sh` |
+| `WP-7D` | ✅ 已完成 | 主题与模组渲染 | `EchoThemeTokens` (`.echotheme.json` 严格校验与 `MiuixColors` 映射) + `EchoGlassSurface` 液体玻璃组件 + WASM Widget 白名单卡片渲染器 |
+| `WP-8A` | ✅ 已完成 | `echo-server/src/store` | `ServerStore` / `HotStore` trait + SQLite WAL 1W+NR 群体提交（含分项 `alg_id` PreKey 原子取用与 `0600` 权限） |
+| `WP-8B` | ✅ 已完成 | 同上 | MariaDB (`migrations/mariadb/`) + Redis（独立无持久化 ephemeral 强校验与跨实例吊销 Pub/Sub） |
+| `WP-8C` | ✅ 已完成 | 运维 | `echo-server store migrate`（dry-run / BLAKE3 校验 / 增量追平）、`VACUUM INTO` 备份、`deploy/` Compose 模板 |
+| `WP-9A` | ✅ 已完成 | `echo-net/src/route` | `NetEnvProbe` 环境探测 + `TopologyPolicy` 全分支决策引擎 + `StreamType::Route`/`Routed` |
+| `WP-9B` | ✅ 已完成 | 同上 | `MeshRouter` Babel 距离矢量防环、签名公告、256B 洋葱盲电路、备用路径、多路径分片、黑洞检测 |
+| `WP-9C` | ✅ 已完成 | 同上 | `TreeFabric` 能力选根、RSTP 端口状态机、Alternate 快切、扇出分裂、Gossip 布隆补缺、虚拟根 |
+| `WP-9D` | ✅ 已完成 | 同上 | `ClusterManager` 簇与 GW/BGW 选举、网树混合拓扑 + `e2e_hybrid_topology` 全链路集成测试 |
+| `WP-10A` | ✅ 已完成 | `echo-crypto` | 四维多选加密组合器（`N`-KEM / `m`-SIG 全票 / `p`-AEAD 套娃 / `q`-KDF 链式）+ 多 PQC 交错轮转棘轮 |
+| `WP-10B` | ✅ 已完成 | `echo-crypto` / `echo-core` | 模块化分项 `ComponentKeyPool`、多选交集协商与防降级原策略双全票签名门禁 |
+| `WP-11` | ✅ 已完成 | 全局 | 全量 Rust Workspace 测试/Clippy、6 个动态库 Release 构建与零符号泄漏校验、Flutter `dart analyze` 零告警与 CI/Release 流水线 |
 
 > `WP-7A`、`WP-7B`、`WP-8A`、`WP-9A`、`WP-10A` 五条线互不冲突，可并行启动。详细 DoD 见 [PLAN.md §12.3](./PLAN.md#123-工作包总览)。

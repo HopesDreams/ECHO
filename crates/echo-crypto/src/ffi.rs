@@ -27,7 +27,8 @@ use crate::ratchet::{generate_prekey_bundle, PqxdhInitMessage, PreKeyBundle, Pre
 /// - bit 2: Single & Cascaded AEAD (`XChaCha20` / `AES-256-GCM o XChaCha20`)
 /// - bit 3: PQXDH + SPQR Triple Ratchet
 /// - bit 4: OPAQUE + BIP-39 Argon2id Vault
-pub const CRYPTO_CAPABILITIES: u64 = 0b1_1111;
+/// - bit 5: v2.1 Four-Dimensional Multi-Select Combiners (`N`-KEM / `m`-SIG / `p`-AEAD / `q`-KDF)
+pub const CRYPTO_CAPABILITIES: u64 = 0b11_1111;
 
 struct CryptoEnclaveState {
     sig_keys: EnclaveTable<(ResolvedSuite, HybridSigKeypair)>,

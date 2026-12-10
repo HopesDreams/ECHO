@@ -1,0 +1,683 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show Directory, File, Platform;
+
+import 'package:flutter/foundation.dart';
+
+/// Maximum permitted byte size for a single external `.echolang.json` pack (1 MiB).
+const int kMaxLangPackBytes = 1024 * 1024;
+
+/// Maximum permitted string entries in an external language pack.
+const int kMaxLangPackEntries = 10000;
+
+/// Immutable language pack parsed from built-in dictionaries or external `.echolang.json` files.
+@immutable
+class LangPack {
+  const LangPack({
+    required this.code,
+    required this.name,
+    required this.fallback,
+    required this.strings,
+    required this.isBuiltIn,
+    this.sourcePath,
+  });
+
+  /// Parses and validates an external `.echolang.json` file.
+  factory LangPack.fromJsonString(String rawJson, {String? sourcePath}) {
+    if (utf8.encode(rawJson).length > kMaxLangPackBytes) {
+      throw const FormatException('Language pack exceeds 1 MiB safety limit');
+    }
+    final dynamic decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Language pack root must be a JSON object');
+    }
+    final version = decoded['schemaVersion'];
+    if (version != 1) {
+      throw FormatException('Unsupported language pack schemaVersion: $version (expected 1)');
+    }
+    final code = (decoded['code'] as String? ?? '').trim();
+    final name = (decoded['name'] as String? ?? '').trim();
+    if (code.isEmpty || !RegExp(r'^[a-zA-Z0-9_-]{2,24}$').hasMatch(code)) {
+      throw FormatException('Invalid language code: $code');
+    }
+    if (name.isEmpty) {
+      throw const FormatException('Language pack name must not be empty');
+    }
+    final fallback = (decoded['fallback'] as String? ?? 'zh-CN').trim();
+    final rawStrings = decoded['strings'];
+    if (rawStrings is! Map<String, dynamic>) {
+      throw const FormatException('Language pack missing strings object');
+    }
+    if (rawStrings.length > kMaxLangPackEntries) {
+      throw const FormatException('Language pack exceeds maximum entry limit');
+    }
+    final parsed = <String, String>{};
+    for (final entry in rawStrings.entries) {
+      parsed[entry.key] = entry.value.toString();
+    }
+    return LangPack(
+      code: code,
+      name: name,
+      fallback: fallback.isEmpty ? 'zh-CN' : fallback,
+      strings: Map<String, String>.unmodifiable(parsed),
+      isBuiltIn: false,
+      sourcePath: sourcePath,
+    );
+  }
+
+  final String code;
+  final String name;
+  final String fallback;
+  final Map<String, String> strings;
+  final bool isBuiltIn;
+  final String? sourcePath;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'schemaVersion': 1,
+        'code': code,
+        'name': name,
+        'fallback': fallback,
+        'strings': strings,
+      };
+}
+
+/// Active string resolver with automatic fallback chain (`active -> fallback -> zh-CN -> key`)
+/// and safe `{placeholder}` interpolation.
+@immutable
+class EchoStrings {
+  const EchoStrings({
+    required this.activePack,
+    this.fallbackPack,
+    required this.basePack,
+  });
+
+  final LangPack activePack;
+  final LangPack? fallbackPack;
+  final LangPack basePack;
+
+  String get code => activePack.code;
+
+  /// Resolves localized text for [key] and replaces `{name}` placeholders using [params].
+  String t(String key, [Map<String, Object> params = const {}]) {
+    var template =
+        activePack.strings[key] ?? fallbackPack?.strings[key] ?? basePack.strings[key] ?? key;
+    if (params.isNotEmpty) {
+      for (final entry in params.entries) {
+        template = template.replaceAll('{${entry.key}}', entry.value.toString());
+      }
+    }
+    return template;
+  }
+}
+
+/// Manages built-in (`zh-CN`, `en-US`) and hot-loaded external `.echolang.json` language packs
+/// under `~/.config/echo/langs/` (Windows: `%APPDATA%\echo\langs\`).
+class LangPackStore {
+  LangPackStore({Directory? customDir}) : _dirOverride = customDir;
+
+  final Directory? _dirOverride;
+
+  /// Resolves the external language pack directory.
+  Directory resolveDirectory() {
+    if (_dirOverride != null) return _dirOverride;
+    final env = Platform.environment;
+    String baseDir;
+    if (Platform.isWindows) {
+      baseDir = env['APPDATA'] ?? Directory.systemTemp.path;
+    } else {
+      final xdg = env['XDG_CONFIG_HOME'];
+      if (xdg != null && xdg.isNotEmpty) {
+        baseDir = xdg;
+      } else {
+        final home = env['HOME'];
+        baseDir = (home != null && home.isNotEmpty) ? '$home/.config' : Directory.systemTemp.path;
+      }
+    }
+    return Directory('$baseDir/echo/langs');
+  }
+
+  String get directoryPath => resolveDirectory().path;
+
+  /// Loads built-in packs merged with any external `.echolang.json` files found on disk.
+  /// External packs with a matching `code` cleanly override the corresponding built-in pack.
+  Future<List<LangPack>> loadAllPacks() async {
+    final byCode = <String, LangPack>{
+      builtInZhCn.code: builtInZhCn,
+      builtInEnUs.code: builtInEnUs,
+    };
+
+    final dir = resolveDirectory();
+    try {
+      if (await dir.exists()) {
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is! File) continue;
+          final lower = entity.path.toLowerCase();
+          if (!lower.endsWith('.echolang.json') && !lower.endsWith('.json')) continue;
+          try {
+            final raw = await entity.readAsString();
+            final pack = LangPack.fromJsonString(raw, sourcePath: entity.path);
+            // If overriding a built-in pack, merge strings so partial overrides keep defaults.
+            final existing = byCode[pack.code];
+            if (existing != null) {
+              byCode[pack.code] = LangPack(
+                code: pack.code,
+                name: pack.name,
+                fallback: pack.fallback,
+                strings: Map<String, String>.unmodifiable({
+                  ...existing.strings,
+                  ...pack.strings,
+                }),
+                isBuiltIn: false,
+                sourcePath: entity.path,
+              );
+            } else {
+              byCode[pack.code] = pack;
+            }
+          } on Object {
+            // Skip malformed external pack without crashing startup.
+          }
+        }
+      }
+    } on Object {
+      // Directory read failure falls back cleanly to built-in packs.
+    }
+
+    return List<LangPack>.unmodifiable(byCode.values);
+  }
+
+  /// Validates and atomically writes an external `.echolang.json` pack to the hot-load directory.
+  Future<LangPack> saveExternalPack(String rawJson) async {
+    final pack = LangPack.fromJsonString(rawJson);
+    final dir = resolveDirectory();
+    await dir.create(recursive: true);
+    final target = File('${dir.path}/${pack.code}.echolang.json');
+    final tmp = File('${target.path}.tmp');
+    final formatted = const JsonEncoder.withIndent('  ').convert(pack.toJson());
+    await tmp.writeAsString(formatted, flush: true);
+    await tmp.rename(target.path);
+    return LangPack(
+      code: pack.code,
+      name: pack.name,
+      fallback: pack.fallback,
+      strings: pack.strings,
+      isBuiltIn: false,
+      sourcePath: target.path,
+    );
+  }
+
+  /// Exports a starter `.echolang.json` template into the hot-load directory for translators.
+  Future<File> exportTemplateFile({String baseCode = 'en-US'}) async {
+    final dir = resolveDirectory();
+    await dir.create(recursive: true);
+    final source = baseCode == 'zh-CN' ? builtInZhCn : builtInEnUs;
+    final target = File('${dir.path}/custom-template.echolang.json');
+    final template = LangPack(
+      code: 'custom',
+      name: 'Custom Language (Editable)',
+      fallback: source.code,
+      strings: source.strings,
+      isBuiltIn: false,
+      sourcePath: target.path,
+    );
+    final encoded = const JsonEncoder.withIndent('  ').convert(template.toJson());
+    await target.writeAsString(encoded, flush: true);
+    return target;
+  }
+
+  /// Watches `~/.config/echo/langs/` for file modifications to trigger live hot-reload.
+  Stream<void> watchChanges() async* {
+    final dir = resolveDirectory();
+    try {
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      await for (final event in dir.watch()) {
+        final lower = event.path.toLowerCase();
+        if (lower.endsWith('.echolang.json') || lower.endsWith('.json')) {
+          yield null;
+        }
+      }
+    } on Object {
+      // Watching is best-effort on platforms where directory watch is restricted.
+    }
+  }
+
+  /// Resolves the best matching [EchoStrings] given an optional preferred [localeCode]
+  /// (null = system locale) and the current catalog [packs].
+  static EchoStrings resolve({
+    required List<LangPack> packs,
+    required String? preferredCode,
+    required String systemLanguageTag,
+  }) {
+    LangPack? findByCode(String code) {
+      final norm = code.toLowerCase().replaceAll('_', '-');
+      for (final p in packs) {
+        if (p.code.toLowerCase() == norm) return p;
+      }
+      final prefix = norm.split('-').first;
+      for (final p in packs) {
+        if (p.code.toLowerCase().split('-').first == prefix) return p;
+      }
+      return null;
+    }
+
+    final targetCode = (preferredCode != null && preferredCode.isNotEmpty)
+        ? preferredCode
+        : systemLanguageTag;
+    final active = findByCode(targetCode) ?? builtInZhCn;
+    final fallback = findByCode(active.fallback);
+    return EchoStrings(
+      activePack: active,
+      fallbackPack: fallback,
+      basePack: builtInZhCn,
+    );
+  }
+
+  /// Built-in Simplified Chinese dictionary (`zh-CN`).
+  static const LangPack builtInZhCn = LangPack(
+    code: 'zh-CN',
+    name: '简体中文',
+    fallback: 'en-US',
+    isBuiltIn: true,
+    strings: {
+      'app.title': 'ECHO v2.1',
+      'common.cancel': '取消',
+      'common.send': '发送',
+      'common.settings': '设置',
+      'common.resetDefault': '重置默认',
+      'common.online': '在线',
+      'common.revoke': '吊销',
+      'folder.all': '全部',
+      'folder.dm': '私聊',
+      'folder.group': '群组',
+      // Auth
+      'auth.titleAdd': '添加或切换账号',
+      'auth.header': 'ECHO 抗量子端到端加密通讯',
+      'auth.subtitle': 'OPAQUE 零知识认证与本地 SQLCipher 加密金库，主密码与私钥永不离开 Rust 核心层。',
+      'auth.tabLogin': '登录',
+      'auth.tabRegister': '注册',
+      'auth.tabRecover': '恢复与扫码',
+      'auth.knownAccountsHint': '本机已注册账号（点击填充，仍需输入主密码解锁金库）',
+      'auth.accountIdLabel': '联邦账号 (uid@node_host)',
+      'auth.passwordLoginLabel': '主密码 (OPAQUE 零知识验证)',
+      'auth.loginBusy': '正在执行 OPAQUE 握手并解锁金库...',
+      'auth.loginButton': '登录并解锁加密金库',
+      'auth.firstTimeHint': '首次使用请切换到上方「注册」标签创建你的首个抗量子账号。',
+      'auth.usernameLabel': '用户名 (如 alice)',
+      'auth.nodeHostLabel': '归属节点域名 (如 echo.example.org)',
+      'auth.passwordRegLabel': '主密码 (至少 8 位)',
+      'auth.passwordConfirmLabel': '确认主密码',
+      'auth.passwordMismatch': '两次输入的主密码不一致',
+      'auth.emailOtpToggle': '节点开启了邮箱验证码',
+      'auth.emailOtpSummary': '零留存设计：验证码仅存热存储 5 分钟，验证即销毁，冷库绝不记录邮箱',
+      'auth.emailOtpLabel': '6 位邮箱验证码',
+      'auth.registerBusy': '正在生成抗量子根密钥与 SQLCipher 金库...',
+      'auth.registerButton': '注册账号并生成 24 词助记词',
+      'auth.qrMethodTitle': '方式一：扫码接入（已有旧设备在线）',
+      'auth.qrUriLabel': '粘贴旧设备配对 URI (echo://pair?...)',
+      'auth.qrPairButton': '通过配对通道接入本机',
+      'auth.recoverMethodTitle': '方式二：密码 + 24 词 BIP-39 助记词恢复',
+      'auth.passwordPlainLabel': '主密码',
+      'auth.mnemonicLabel': '24 个 BIP-39 助记词（空格分隔）',
+      'auth.recoverBusy': '正在经 Argon2id 解密根密钥备份...',
+      'auth.recoverButton': '恢复账号并解锁本地金库',
+      'auth.backupTitle': '请离线抄写 24 词 BIP-39 恢复助记词',
+      'auth.backupDesc': '账号 {accountId} 已在 Rust 原生层完成 OPAQUE 注册并创建 SQLCipher 加密数据库。下列 24 词仅本次显示，请离线纸质保存：',
+      'auth.backupConfirm': '我已妥善抄写并保存全部 24 个助记词',
+      'auth.enterMain': '进入 ECHO 主界面',
+      // Home shell
+      'home.emptyPrompt': '点击左侧「新建」或选择会话开始端到端加密通讯',
+      'home.newConvTooltip': '新建加密会话',
+      'home.newConvTitle': '新建端到端加密会话',
+      'home.newConvPeerDm': '对方联邦账号 (uid@node_host)',
+      'home.newConvPeerGroup': '群组标识 (如 core@echo.local)',
+      'home.newConvRemark': '会话备注名称（可选）',
+      'home.newConvIsGroup': '创建为 PQ-MLS 群组会话',
+      'home.newConvCreate': '创建会话',
+      'home.addAccountTooltip': '登录 / 注册新账号',
+      'home.topologyTooltip': '自适应覆盖网与功耗策略',
+      'home.devicesTooltip': '多设备管理与扫码接入',
+      'home.settingsTooltip': '设置（语言、液体玻璃、字体、主题配色与账号）',
+      'home.composerHint': '输入端到端加密消息（写入本地 SQLCipher 金库）...',
+      'home.msgStored': '已加密入库',
+      'home.msgSending': '发送中',
+      'home.loadFailed': '加载消息失败：{error}',
+      'home.detailTitle': '会话安全与路由详情',
+      'home.detailCryptoTitle': '当前四维加密组合',
+      'home.detailCryptoStats': '握手 ~{handshakeKb} KB · 标签 +{tagBytes} B',
+      'home.detailCryptoEdit': '自由勾选算法 / 重协商',
+      'home.detailRouteTitle': '覆盖网路径',
+      // Settings
+      'settings.sectionLang': '多语言与热加载语言包 (.echolang.json)',
+      'settings.langSystem': '跟随系统',
+      'settings.langDirHint': '热加载目录（放入 .echolang.json 自动生效）：{path}',
+      'settings.langRescan': '重新扫描语言包',
+      'settings.langExportTemplate': '导出翻译模板',
+      'settings.langPasteHint': '粘贴 .echolang.json 内容立即热加载（支持覆盖内置语种）',
+      'settings.langImportBtn': '校验并热加载语言包',
+      'settings.langReloaded': '已重新扫描语言包，当前共 {count} 套可用语言',
+      'settings.langExported': '已导出翻译模板到：{path}',
+      'settings.langImported': '已热加载语言包：{name} ({code})',
+      'settings.langImportError': '语言包校验失败：{error}',
+      'settings.langExternalTag': '外部',
+      'settings.hexInvalid': '请输入合法的 6 位十六进制颜色，例如 #4EA4F6',
+      'settings.hexApplied': '已应用并保存自定义主题色 {hex}',
+      'settings.themeApplied': 'Rust 侧主题校验通过，已立即生效并持久化保存',
+      'settings.themeError': '主题包校验失败：{error}',
+      'settings.themeReset': '已恢复默认动态主题',
+      'settings.sectionGlass': '组件视觉效果（液体玻璃与圆角，实时持久化）',
+      'settings.glassEnableTitle': '启用 HyperOS 4 液体玻璃材质',
+      'settings.glassEnableSummary': '为顶栏、输入框、认证面板与详情卡片启用 GPU 折射模糊与高光描边',
+      'settings.glassPresetLabel': '玻璃材质预设',
+      'settings.glassPresetThin': '轻透',
+      'settings.glassPresetStandard': '标准',
+      'settings.glassPresetFrosted': '磨砂',
+      'settings.glassPresetVivid': '折射高光',
+      'settings.glassBlurLabel': '模糊半径：{dp} dp',
+      'settings.glassAlphaLabel': '玻璃表面不透明度：{percent}%',
+      'settings.glassStrokeTitle': '玻璃边缘高光描边',
+      'settings.glassStrokeSummary': '增强液态玻璃轮廓层次感',
+      'settings.cornerRadiusLabel': '组件圆角半径：{dp} dp',
+      'settings.resetEffects': '恢复默认效果',
+      'settings.glassPreviewOn': 'HyperOS 4 液体玻璃预览 ({preset})',
+      'settings.glassPreviewOff': '纯色卡片模式（液体玻璃已关闭）',
+      'settings.glassPreviewMeta': '模糊 {blur}dp · 不透明度 {alpha}% · 圆角 {radius}dp',
+      'settings.sectionFont': '字体与显示（自动持久化保存）',
+      'settings.fontScaleLabel': '全局字体缩放：{percent}%',
+      'settings.fontPreview': '预览文字：ECHO v2.1 端到端抗量子加密消息显示效果（当前缩放 {percent}%）。',
+      'settings.sectionTheme': '外观模式与主题配色（Monet 动态取色）',
+      'settings.modeDark': '深色模式',
+      'settings.modeLight': '浅色模式',
+      'settings.modeSystem': '跟随系统',
+      'settings.seedColorLabel': '主题强调色（当前 {hex}）',
+      'settings.customHexHint': '自定义色值 (如 #20C997)',
+      'settings.applyHex': '应用色值',
+      'settings.importThemeTitle': '导入声明式主题包 (.echotheme.json)',
+      'settings.importThemeHint': '粘贴 .echotheme.json 内容（Rust 侧严格校验，严禁外链与 url()）',
+      'settings.applyThemeBtn': '校验并应用主题包',
+      'settings.clearThemeBtn': '清除自定义主题包',
+      'settings.sectionSecurity': '安全、加密与覆盖网',
+      'settings.defaultCryptoTitle': '全局默认四维多选加密策略',
+      'settings.flagSecureTitle': '防截屏与最近任务预览保护 (FLAG_SECURE)',
+      'settings.flagSecureSummary': '持久化生效，开启后阻止系统截屏与应用切换器泄露聊天界面',
+      'settings.topologyTitle': '自适应覆盖网路由与功耗策略',
+      'settings.topologySummary': '配置直连 / 网状多跳 / 树状 / 混合拓扑与四档电源协作',
+      'settings.devicesTitle': '多设备管理与扫码接入',
+      'settings.devicesSummary': '查看当前账号名下设备、生成配对二维码或远程吊销',
+      'settings.sectionAccount': '账号管理',
+      'settings.addAccountTitle': '登录或注册新账号',
+      'settings.addAccountSummary': '支持多账号同时在线、OPAQUE 零知识注册与助记词恢复',
+      'settings.logoutTitle': '锁定并退出当前账号 ({accountId})',
+      'settings.logoutSummary': '清零内存中的 SQLCipher 与密钥会话并返回认证界面',
+      // Topology & Devices
+      'topology.title': '自适应覆盖网路由与功耗策略',
+      'topology.sectionLive': '实时链路与簇拓扑状态',
+      'topology.sectionPolicy': '覆盖网拓扑策略 (TopologyPolicy)',
+      'topology.sectionPower': '四档电源与协作策略 (MobilePowerMeshPolicy)',
+      'topology.currentLink': '当前链路：{label} ({rtt} ms)',
+      'topology.path': '路径：{path}',
+      'topology.natInfo': 'NAT 画像：{nat} · IPv6 {ipv6}',
+      'topology.available': '可用',
+      'topology.unavailable': '不可用',
+      'topology.clusterInfo': '簇 ID：{id} ({role}) · 树角色：{tree}',
+      'topology.clusterGw': '簇网关 GW',
+      'topology.clusterMember': '簇成员',
+      'topology.forwarded': '已为信任域转发密文流量：{mib} MiB (Not an Exit Node)',
+      'topology.loadError': '路由状态读取失败：{error}',
+      'topology.policyAutoTitle': 'Auto 自动决策 (推荐)',
+      'topology.policyAutoSummary': '直连优先 -> 网状多跳 -> 树状 / 网树混合 -> 离线信箱',
+      'topology.policyDirectTitle': 'PreferDirect 仅直连',
+      'topology.policyDirectSummary': '仅使用直连，失败回退归属节点中继，不经第三方设备',
+      'topology.policyMeshTitle': 'MeshMultiHop 网状多跳',
+      'topology.policyMeshSummary': 'Babel 距离矢量 + 洋葱盲电路，支持 IP 隐私护盾 (>=2 跳)',
+      'topology.policyTreeTitle': 'Tree 树状分发',
+      'topology.policyTreeSummary': 'RSTP 风格无环广播树 + Gossip 补缺，极省电',
+      'topology.policyHybridTitle': 'Hybrid 网树混合',
+      'topology.policyHybridSummary': '簇内低延迟全互联 + 簇间网关树骨干',
+      'topology.powerEcoTitle': 'Eco 极致省电',
+      'topology.powerEcoSummary': '仅前台保活，锁屏走离线信箱，纯叶子零转发',
+      'topology.powerSmartTitle': 'Smart 智能均衡 (默认)',
+      'topology.powerSmartSummary': '前台与插电 Wi-Fi 保活，电池锁屏收缩',
+      'topology.powerAlwaysOnTitle': 'Always-On Direct 常驻直连',
+      'topology.powerAlwaysOnSummary': 'Android 前台服务 + WakeLock 全天候保活与牵线',
+      'topology.powerFullMeshTitle': 'Full Mesh Node 全功能节点',
+      'topology.powerFullMeshSummary': '全天候承担网状中转、树干与盲中继 (仅信任域)',
+      'devices.title': '多设备管理与扫码接入',
+      'devices.qrTitle': '扫码接入新设备 (零密码输入 + 历史直传)',
+      'devices.qrDesc': '使用 X25519 + ML-KEM-768 临时通道与 4 位 SAS 核验，由 AccountRootKey 签发独立设备证书。',
+      'devices.qrButton': '生成临时配对二维码 (TTL 120s)',
+      'devices.listTitle': '账号 {accountId} 名下设备',
+      'devices.currentTag': '(本机)',
+      'devices.fingerprint': '指纹',
+      'devices.qrConfirm': '确认生成新设备扫码接入凭证 (TTL 120 秒)',
+      'devices.revokeConfirm': '确认签发 DeviceRevocationCert 并立即踢出设备 {name}',
+      // Crypto Quiz
+      'crypto.title': '四维多选题式自由加密配置',
+      'crypto.subtitle': '每道题组独立勾选 1~4 项算法；预设仅为快捷打勾模板，AEAD 支持调整套娃顺序。',
+      'crypto.tplCompact': '极速',
+      'crypto.tplBalanced': '均衡',
+      'crypto.tplFortress': '堡垒',
+      'crypto.tplHeterogeneous': '异构全选',
+      'crypto.tierClassical': '仅经典（无抗量子）',
+      'crypto.tierHybrid': '标准抗量子混合',
+      'crypto.tierMultiPqc': '多重异构抗量子',
+      'crypto.dashboardTitle': '实时成本与安全仪表盘 · {tier}',
+      'crypto.dashboardStats': '预计握手包: {kb} KB | 消息标签开销: +{tag} B | 估算耗时: ~{ms} ms',
+      'crypto.downgradeWarning': '安全提示：检测到策略降级或删减算法，提交时需通过生物识别确认，并在聊天流记录不可删除的红色变更告警。',
+      'crypto.downgradeConfirm': '确认降级会话加密组合并生成原策略全票签名',
+      'crypto.groupKem': '题组 A：密钥协商 KEM（N 路并联锁，1-out-of-N 安全）',
+      'crypto.groupSig': '题组 B：数字签名 SIG（m-of-m 全票通过，严禁剥离）',
+      'crypto.groupAead': '题组 C：对称加密 AEAD（p 层洋葱套娃，支持调整内外顺序）',
+      'crypto.groupKdf': '题组 D：密钥派生 KDF（q 路链式 Multi-PRF 混合）',
+      'crypto.handshakeEst': '握手 ~{bytes} B',
+      'crypto.layerIndex': '第 {n} 层',
+      'crypto.apply': '应用四维多选加密策略',
+      'crypto.applyDowngrade': '经全票签名确认并应用降级',
+      'crypto.applying': '正在重协商...',
+    },
+  );
+
+  /// Built-in English dictionary (`en-US`).
+  static const LangPack builtInEnUs = LangPack(
+    code: 'en-US',
+    name: 'English',
+    fallback: 'zh-CN',
+    isBuiltIn: true,
+    strings: {
+      'app.title': 'ECHO v2.1',
+      'common.cancel': 'Cancel',
+      'common.send': 'Send',
+      'common.settings': 'Settings',
+      'common.resetDefault': 'Reset',
+      'common.online': 'Online',
+      'common.revoke': 'Revoke',
+      'folder.all': 'All',
+      'folder.dm': 'Direct',
+      'folder.group': 'Groups',
+      // Auth
+      'auth.titleAdd': 'Add or Switch Account',
+      'auth.header': 'ECHO Post-Quantum E2EE Messenger',
+      'auth.subtitle': 'OPAQUE zero-knowledge authentication with local SQLCipher vault. Passwords and private keys never leave Rust.',
+      'auth.tabLogin': 'Sign In',
+      'auth.tabRegister': 'Register',
+      'auth.tabRecover': 'Recover / Pair',
+      'auth.knownAccountsHint': 'Local accounts on this device (tap to fill; password still required)',
+      'auth.accountIdLabel': 'Federated ID (uid@node_host)',
+      'auth.passwordLoginLabel': 'Master Password (OPAQUE Zero-Knowledge)',
+      'auth.loginBusy': 'Running OPAQUE handshake & unlocking vault...',
+      'auth.loginButton': 'Sign In & Unlock Vault',
+      'auth.firstTimeHint': 'New to ECHO? Switch to Register above to create your first post-quantum account.',
+      'auth.usernameLabel': 'Username (e.g. alice)',
+      'auth.nodeHostLabel': 'Home Node Host (e.g. echo.example.org)',
+      'auth.passwordRegLabel': 'Master Password (min 8 chars)',
+      'auth.passwordConfirmLabel': 'Confirm Master Password',
+      'auth.passwordMismatch': 'Passwords do not match',
+      'auth.emailOtpToggle': 'Node requires email verification code',
+      'auth.emailOtpSummary': 'Zero-retention: OTP lives in ephemeral memory for 5 min and is never written to cold DB',
+      'auth.emailOtpLabel': '6-digit verification code',
+      'auth.registerBusy': 'Generating root keys & SQLCipher vault...',
+      'auth.registerButton': 'Register & Generate 24-Word Mnemonic',
+      'auth.qrMethodTitle': 'Option 1: QR Pairing (with an online existing device)',
+      'auth.qrUriLabel': 'Paste pairing URI (echo://pair?...)',
+      'auth.qrPairButton': 'Pair This Device',
+      'auth.recoverMethodTitle': 'Option 2: Password + 24-Word BIP-39 Mnemonic Recovery',
+      'auth.passwordPlainLabel': 'Master Password',
+      'auth.mnemonicLabel': '24 BIP-39 words (space-separated)',
+      'auth.recoverBusy': 'Decrypting root key backup via Argon2id...',
+      'auth.recoverButton': 'Recover Account & Unlock Vault',
+      'auth.backupTitle': 'Write Down Your 24-Word BIP-39 Recovery Mnemonic',
+      'auth.backupDesc': 'Account {accountId} is registered via OPAQUE with a local SQLCipher vault. These 24 words are shown only once:',
+      'auth.backupConfirm': 'I have safely written down all 24 recovery words',
+      'auth.enterMain': 'Enter ECHO',
+      // Home shell
+      'home.emptyPrompt': 'Click New Conversation on the left or pick a chat to start encrypted messaging',
+      'home.newConvTooltip': 'New Encrypted Conversation',
+      'home.newConvTitle': 'New Encrypted Conversation',
+      'home.newConvPeerDm': 'Peer Federated ID (uid@node_host)',
+      'home.newConvPeerGroup': 'Group Identifier (e.g. core@echo.local)',
+      'home.newConvRemark': 'Display Name (optional)',
+      'home.newConvIsGroup': 'Create as PQ-MLS Group Chat',
+      'home.newConvCreate': 'Create',
+      'home.addAccountTooltip': 'Sign In / Register Another Account',
+      'home.topologyTooltip': 'Adaptive Overlay Routing & Power Policy',
+      'home.devicesTooltip': 'Device Management & QR Pairing',
+      'home.settingsTooltip': 'Settings (Language, Liquid Glass, Font, Theme, Account)',
+      'home.composerHint': 'Type an E2EE message (stored in local SQLCipher vault)...',
+      'home.msgStored': 'Encrypted',
+      'home.msgSending': 'Sending',
+      'home.loadFailed': 'Failed to load messages: {error}',
+      'home.detailTitle': 'Session Security & Routing',
+      'home.detailCryptoTitle': 'Active 4D Crypto Policy',
+      'home.detailCryptoStats': 'Handshake ~{handshakeKb} KB · Tag +{tagBytes} B',
+      'home.detailCryptoEdit': 'Configure Algorithms / Renegotiate',
+      'home.detailRouteTitle': 'Overlay Route Path',
+      // Settings
+      'settings.sectionLang': 'Language & Hot-Loaded Language Packs (.echolang.json)',
+      'settings.langSystem': 'Follow System',
+      'settings.langDirHint': 'Hot-load directory (drop .echolang.json for live reload): {path}',
+      'settings.langRescan': 'Rescan Packs',
+      'settings.langExportTemplate': 'Export Template',
+      'settings.langPasteHint': 'Paste .echolang.json to hot-load immediately (can override built-in packs)',
+      'settings.langImportBtn': 'Validate & Hot-Load Pack',
+      'settings.langReloaded': 'Rescanned language packs: {count} available',
+      'settings.langExported': 'Exported translator template to: {path}',
+      'settings.langImported': 'Hot-loaded language pack: {name} ({code})',
+      'settings.langImportError': 'Language pack validation failed: {error}',
+      'settings.langExternalTag': 'External',
+      'settings.hexInvalid': 'Please enter a valid 6-digit hex color, e.g. #4EA4F6',
+      'settings.hexApplied': 'Applied and saved custom accent color {hex}',
+      'settings.themeApplied': 'Theme validated in Rust, applied, and persisted',
+      'settings.themeError': 'Theme validation failed: {error}',
+      'settings.themeReset': 'Restored default dynamic theme',
+      'settings.sectionGlass': 'Component Visual Effects (Liquid Glass & Corners, Persisted)',
+      'settings.glassEnableTitle': 'Enable HyperOS 4 Liquid Glass',
+      'settings.glassEnableSummary': 'GPU refraction blur and specular rim stroke for headers, composer, auth & detail cards',
+      'settings.glassPresetLabel': 'Glass Material Preset',
+      'settings.glassPresetThin': 'Thin',
+      'settings.glassPresetStandard': 'Standard',
+      'settings.glassPresetFrosted': 'Frosted',
+      'settings.glassPresetVivid': 'Vivid',
+      'settings.glassBlurLabel': 'Blur Radius: {dp} dp',
+      'settings.glassAlphaLabel': 'Surface Opacity: {percent}%',
+      'settings.glassStrokeTitle': 'Specular Rim Stroke',
+      'settings.glassStrokeSummary': 'Highlight glass edges for surface separation',
+      'settings.cornerRadiusLabel': 'Component Corner Radius: {dp} dp',
+      'settings.resetEffects': 'Reset Effects',
+      'settings.glassPreviewOn': 'HyperOS 4 Liquid Glass Preview ({preset})',
+      'settings.glassPreviewOff': 'Solid Card Mode (Liquid Glass Disabled)',
+      'settings.glassPreviewMeta': 'Blur {blur}dp · Opacity {alpha}% · Radius {radius}dp',
+      'settings.sectionFont': 'Typography & Display (Persisted)',
+      'settings.fontScaleLabel': 'Global Font Scale: {percent}%',
+      'settings.fontPreview': 'Preview: ECHO v2.1 post-quantum E2EE message text at {percent}% scale.',
+      'settings.sectionTheme': 'Appearance & Monet Theme Color',
+      'settings.modeDark': 'Dark',
+      'settings.modeLight': 'Light',
+      'settings.modeSystem': 'System',
+      'settings.seedColorLabel': 'Accent Seed Color ({hex})',
+      'settings.customHexHint': 'Custom hex (e.g. #20C997)',
+      'settings.applyHex': 'Apply Hex',
+      'settings.importThemeTitle': 'Import Declarative Theme Pack (.echotheme.json)',
+      'settings.importThemeHint': 'Paste .echotheme.json (validated in Rust; external URLs forbidden)',
+      'settings.applyThemeBtn': 'Validate & Apply Theme',
+      'settings.clearThemeBtn': 'Reset Custom Theme',
+      'settings.sectionSecurity': 'Security, Crypto & Overlay Network',
+      'settings.defaultCryptoTitle': 'Default 4D Multi-Select Crypto Policy',
+      'settings.flagSecureTitle': 'Screen Capture Protection (FLAG_SECURE)',
+      'settings.flagSecureSummary': 'Persisted; blocks screenshots and recents preview leakage',
+      'settings.topologyTitle': 'Adaptive Overlay Routing & Power Policy',
+      'settings.topologySummary': 'Direct / Mesh Multi-Hop / Tree / Hybrid topology & 4-tier power policy',
+      'settings.devicesTitle': 'Device Management & QR Pairing',
+      'settings.devicesSummary': 'Inspect active devices, create QR pairing offers, or revoke remotely',
+      'settings.sectionAccount': 'Account',
+      'settings.addAccountTitle': 'Sign In or Register Another Account',
+      'settings.addAccountSummary': 'Multi-account support with OPAQUE auth and mnemonic recovery',
+      'settings.logoutTitle': 'Lock & Sign Out ({accountId})',
+      'settings.logoutSummary': 'Zeroize in-memory SQLCipher & key session and return to auth screen',
+      // Topology & Devices
+      'topology.title': 'Adaptive Overlay Routing & Power Policy',
+      'topology.sectionLive': 'Live Link & Cluster Telemetry',
+      'topology.sectionPolicy': 'Overlay Topology Strategy (TopologyPolicy)',
+      'topology.sectionPower': '4-Tier Power & Collaboration Policy',
+      'topology.currentLink': 'Current Link: {label} ({rtt} ms)',
+      'topology.path': 'Path: {path}',
+      'topology.natInfo': 'NAT Profile: {nat} · IPv6 {ipv6}',
+      'topology.available': 'Available',
+      'topology.unavailable': 'Unavailable',
+      'topology.clusterInfo': 'Cluster ID: {id} ({role}) · Tree Role: {tree}',
+      'topology.clusterGw': 'Cluster GW',
+      'topology.clusterMember': 'Cluster Member',
+      'topology.forwarded': 'Ciphertext forwarded for trust domain: {mib} MiB (Not an Exit Node)',
+      'topology.loadError': 'Failed to load route status: {error}',
+      'topology.policyAutoTitle': 'Auto Decision (Recommended)',
+      'topology.policyAutoSummary': 'Direct First -> Mesh Multi-Hop -> Tree / Hybrid -> Offline Mailbox',
+      'topology.policyDirectTitle': 'PreferDirect Only',
+      'topology.policyDirectSummary': 'Direct links only; falls back to home node relay without third-party hops',
+      'topology.policyMeshTitle': 'MeshMultiHop Overlay',
+      'topology.policyMeshSummary': 'Babel distance-vector + onion blind circuits with IP shield (>=2 hops)',
+      'topology.policyTreeTitle': 'Tree Distribution',
+      'topology.policyTreeSummary': 'RSTP loop-free broadcast tree + Gossip repair, ultra-low power',
+      'topology.policyHybridTitle': 'Hybrid Mesh-Tree',
+      'topology.policyHybridSummary': 'Low-latency intra-cluster mesh + inter-cluster gateway tree backbone',
+      'topology.powerEcoTitle': 'Eco Power Saving',
+      'topology.powerEcoSummary': 'Foreground only; offline mailbox when locked; pure leaf zero forwarding',
+      'topology.powerSmartTitle': 'Smart Balanced (Default)',
+      'topology.powerSmartSummary': 'Active in foreground & plugged Wi-Fi; shrinks on battery lock',
+      'topology.powerAlwaysOnTitle': 'Always-On Direct',
+      'topology.powerAlwaysOnSummary': 'Android foreground service + WakeLock for continuous direct reachability',
+      'topology.powerFullMeshTitle': 'Full Mesh Node',
+      'topology.powerFullMeshSummary': '24/7 mesh forwarding, tree trunk, and blind relay (trust domain only)',
+      'devices.title': 'Device Management & QR Pairing',
+      'devices.qrTitle': 'Pair New Device via QR (Zero Password + Direct History)',
+      'devices.qrDesc': 'Uses ephemeral X25519 + ML-KEM-768 channel with SAS verification and AccountRootKey certificate signing.',
+      'devices.qrButton': 'Generate Ephemeral Pairing QR (TTL 120s)',
+      'devices.listTitle': 'Devices for {accountId}',
+      'devices.currentTag': '(This device)',
+      'devices.fingerprint': 'FP',
+      'devices.qrConfirm': 'Confirm generating ephemeral device pairing offer (TTL 120s)',
+      'devices.revokeConfirm': 'Confirm issuing DeviceRevocationCert to revoke {name}',
+      // Crypto Quiz
+      'crypto.title': 'Four-Dimensional Multi-Select Crypto Policy',
+      'crypto.subtitle': 'Select 1..4 algorithms independently per dimension; presets only pre-fill checkboxes; AEAD layers are reorderable.',
+      'crypto.tplCompact': 'Compact',
+      'crypto.tplBalanced': 'Balanced',
+      'crypto.tplFortress': 'Fortress',
+      'crypto.tplHeterogeneous': 'Heterogeneous',
+      'crypto.tierClassical': 'Classical Only (No PQC)',
+      'crypto.tierHybrid': 'Standard PQC Hybrid',
+      'crypto.tierMultiPqc': 'Multi-Heterogeneous PQC',
+      'crypto.dashboardTitle': 'Live Cost & Security Dashboard · {tier}',
+      'crypto.dashboardStats': 'Handshake: ~{kb} KB | Tag Overhead: +{tag} B | Est. Time: ~{ms} ms',
+      'crypto.downgradeWarning': 'Security Notice: Policy downgrade detected. Requires biometric confirmation and logs an indelible red alert in chat.',
+      'crypto.downgradeConfirm': 'Confirm downgrading conversation crypto policy with all-must-pass signatures',
+      'crypto.groupKem': 'Dimension A: Key Encapsulation KEM (N-way parallel lock)',
+      'crypto.groupSig': 'Dimension B: Digital Signatures SIG (m-of-m all-must-pass)',
+      'crypto.groupAead': 'Dimension C: Symmetric AEAD (p-layer reorderable onion)',
+      'crypto.groupKdf': 'Dimension D: Key Derivation KDF (q-way chained Multi-PRF)',
+      'crypto.handshakeEst': 'Handshake ~{bytes} B',
+      'crypto.layerIndex': 'Layer {n}',
+      'crypto.apply': 'Apply 4D Multi-Select Policy',
+      'crypto.applyDowngrade': 'Confirm Downgrade with All-Must-Pass Signatures',
+      'crypto.applying': 'Renegotiating...',
+    },
+  );
+}

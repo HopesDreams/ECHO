@@ -29,6 +29,15 @@ pub const MAX_CONTROL_FRAME_BYTES: usize = 64 * 1024;
 /// Hard frame size limit for 1 MiB encrypted file chunks plus framing overhead (1.1 MiB).
 pub const MAX_FILE_CHUNK_FRAME_BYTES: usize = 1_153_434;
 
+/// Hard frame size limit for v2.1 overlay routing control frames (`StreamType::Route`, 16 KiB).
+pub const MAX_ROUTE_FRAME_BYTES: usize = 16 * 1024;
+
+/// Hard frame size limit for v2.1 multi-hop onion-wrapped payloads (`StreamType::Routed`, 1.2 MiB).
+pub const MAX_ROUTED_FRAME_BYTES: usize = 1_258_291;
+
+/// Bitmask for reserved `Flags` bits `[7:3]` which MUST be zero.
+pub const FLAG_RESERVED_MASK: u8 = 0b1111_1000;
+
 /// Compression algorithm encoded in the lower 2 bits of `Flags`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -70,6 +79,10 @@ pub enum StreamType {
     FileChunk = 0x04,
     /// Real-time audio/video call signaling and SFrame key updates.
     CallSignaling = 0x05,
+    /// Adaptive overlay routing control messages (HELLO, RouteUpdate, TreeAdvert, ClusterElect).
+    Route = 0x06,
+    /// Multi-hop onion-routed payload (`RoutedEnvelope`).
+    Routed = 0x07,
 }
 
 impl StreamType {
@@ -81,6 +94,8 @@ impl StreamType {
             0x03 => Ok(Self::Sync),
             0x04 => Ok(Self::FileChunk),
             0x05 => Ok(Self::CallSignaling),
+            0x06 => Ok(Self::Route),
+            0x07 => Ok(Self::Routed),
             other => Err(ProtoError::UnknownStreamType(other)),
         }
     }
@@ -90,6 +105,8 @@ impl StreamType {
     pub const fn max_payload_bytes(self) -> usize {
         match self {
             Self::FileChunk => MAX_FILE_CHUNK_FRAME_BYTES,
+            Self::Route => MAX_ROUTE_FRAME_BYTES,
+            Self::Routed => MAX_ROUTED_FRAME_BYTES,
             Self::Control | Self::Chat | Self::Sync | Self::CallSignaling => MAX_CONTROL_FRAME_BYTES,
         }
     }
@@ -191,6 +208,9 @@ impl EchoFrameV2 {
         }
 
         let flags = buf[3];
+        if (flags & FLAG_RESERVED_MASK) != 0 {
+            return Err(ProtoError::InvalidReservedFlags(flags & FLAG_RESERVED_MASK));
+        }
         let compression = CompressionAlgo::from_flags(flags)?;
         let fragmented = (flags & FLAG_FRAGMENTED) != 0;
         let stream_type = StreamType::from_u8(buf[4])?;
@@ -330,5 +350,42 @@ mod tests {
 
         let err = EchoFrameV2::decode(&fake_header);
         assert!(matches!(err, Err(ProtoError::FrameTooLarge { .. })));
+    }
+
+    #[test]
+    fn route_and_routed_frames_and_reserved_flags_enforced() {
+        let route_frame = EchoFrameV2 {
+            stream_type: StreamType::Route,
+            compression: CompressionAlgo::None,
+            fragmented: false,
+            payload: Bytes::from_static(b"route-hello"),
+        };
+        let wire = route_frame.encode().ok();
+        assert!(wire.is_some());
+        if let Some(w) = wire {
+            let decoded = EchoFrameV2::decode(&w).ok();
+            assert_eq!(decoded.map(|(f, _)| f.stream_type), Some(StreamType::Route));
+        }
+
+        // Route frame > 16 KiB MUST be rejected
+        let big_route = EchoFrameV2 {
+            stream_type: StreamType::Route,
+            compression: CompressionAlgo::None,
+            fragmented: false,
+            payload: Bytes::from(vec![0u8; MAX_ROUTE_FRAME_BYTES + 1]),
+        };
+        assert!(matches!(big_route.encode(), Err(ProtoError::FrameTooLarge { .. })));
+
+        // Non-zero reserved flag bit (bit 3) MUST be rejected
+        let mut bad_flags = [0u8; FRAME_HEADER_LEN];
+        bad_flags[0] = FRAME_MAGIC[0];
+        bad_flags[1] = FRAME_MAGIC[1];
+        bad_flags[2] = FRAME_VERSION_V2;
+        bad_flags[3] = 0b0000_1000;
+        bad_flags[4] = StreamType::Routed as u8;
+        assert!(matches!(
+            EchoFrameV2::decode(&bad_flags),
+            Err(ProtoError::InvalidReservedFlags(0x08))
+        ));
     }
 }

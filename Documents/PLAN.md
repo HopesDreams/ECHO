@@ -1,20 +1,20 @@
 # ECHO v2.1 全栈架构与实施计划
 
-> **文档版本**：v2.1（2026-12）｜ **适用分支**：`main` ｜ **历史客户端处置**：C++17 / Qt6 QML 原型已归档至 `legacy-qt`；原 Tauri 2.0 + React 客户端（`apps/echo-client` 及 Node/pnpm 工具链）**彻底弃用并直接从主分支移除**，`apps/echo_flutter` 为唯一客户端。
+> **文档版本**：v2.1（2026-12）｜ **适用分支**：`main` ｜ **客户端**：`apps/echo_flutter`（纯 Flutter + `flutter_miuix` + `dart:ffi` 直连 Rust `libecho_bridge`）。
 
 ---
 
 ## 0. 阅读导览
 
-### 0.1 本次 v2.1 计划变更摘要
+### 0.1 v2.1 核心架构一览
 
-| # | 变更项 | v2.0（原计划） | v2.1（本次更新） | 详见 |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | **客户端技术栈（彻底弃用旧端）** | Tauri 2.0 + React 19 / TypeScript（WebView 渲染） | **彻底移除旧 Tauri/React 客户端与前端 Node 工具链**，全面采用 **Flutter 3.x + Dart**（Impeller 自绘）+ `flutter_rust_bridge v2` 直连 Rust 核心，UI 组件库采用 `flutter_miuix` | [§3](#3-客户端flutter-方案与旧端清退) |
-| 2 | **多选题式自由加密策略** | 4 档固定预设 + 受限"1 经典 + 1~2 PQC"槽位 | **四维多选题式加密引擎（`MultiSelectCryptoPolicy`）**：KEM、数字签名、对称 AEAD、KDF 四大题组均可像做多选题一样**任意勾选 $1 \sim N$ 种算法**（并联锁 / 全票签名 / 多层套娃 AEAD / 链式 KDF），预设仅作为快捷打勾模板 | [§4](#4-多选题式自由组合加密引擎echo-crypto) |
-| 3 | **服务端注册与验证存储** | 内存为主，未定义持久化方案 | **可插拔持久化后端**：轻量档 `SQLite`，高负载档 `MariaDB + Redis`，统一 `ServerStore` 抽象，可在线迁移 | [§6](#6-服务端注册验证与持久化存储) |
-| 4 | **组网策略** | P2P 直连优先 + 中继兜底，群聊 Full Mesh / GossipSub | **自适应覆盖网路由（Adaptive Overlay Routing）**：按网络环境自动选择 **网状多跳（Mesh Multi-Hop）**、**树状（Tree）** 或 **网树混合（Hybrid）** 拓扑，借鉴以太网交换 + IP 路由的分层思想 | [§7.4](#74-自适应覆盖网路由网状多跳--树状--混合拓扑) |
-| 5 | **文档可读性** | 大段文字描述 | 每个核心机制配 **结构图 / 流程图 / 时序图 / 状态图**，新增术语表与"一句话原理" | 全文 |
+| # | 核心模块 | 架构方案 | 详见 |
+| :--- | :--- | :--- | :--- |
+| 1 | **纯 Flutter 生产客户端** | **Flutter 3.x + Dart**（Impeller 自绘纯文字 UI）+ `flutter_miuix` HyperOS 4 液体玻璃组件 + `dart:ffi` 同进程直连 `libecho_bridge`（零 Mock / 零 WebView），支持字体缩放、Monet 配色与液体玻璃参数本地持久化 | [§3](#3-客户端flutter-架构与组件视觉系统) |
+| 2 | **多选题式自由加密策略** | **四维多选题式加密引擎（`MultiSelectCryptoPolicy`）**：KEM、数字签名、对称 AEAD、KDF 四大题组均可像做多选题一样**任意勾选 $1 \sim 4$ 种算法**（并联锁 / 全票签名 / 多层套娃 AEAD / 链式 KDF），预设仅作为快捷打勾模板 | [§4](#4-多选题式自由组合加密引擎echo-crypto) |
+| 3 | **服务端注册与验证存储** | **可插拔持久化后端**：轻量档 `SQLite`（WAL 群体提交），高负载档 `MariaDB + Redis`（独立无持久化热库），统一 `ServerStore` / `HotStore` 抽象，支持 `echo-server store migrate` 在线迁移 | [§6](#6-服务端注册验证与持久化存储) |
+| 4 | **自适应覆盖网路由** | **Adaptive Overlay Routing**：按网络环境自动选择 **直连**、**网状多跳（Mesh Multi-Hop）**、**树状（Tree）** 或 **网树混合（Hybrid）** 拓扑，借鉴以太网交换 + IP 路由的分层思想 | [§7.4](#74-自适应覆盖网路由网状多跳--树状--混合拓扑) |
+| 5 | **全栈安全隔离** | 6 个原生动态库边界隔离 + `mlock` / `Zeroizing` 私钥保险箱 + OPAQUE 零知识登录 + 24 词 BIP-39 恢复 + SQLCipher 加密金库 | [§9](#9-动态库拆分与跨库-c-abi-边界)、[§11](#11-安全工程) |
 
 ### 0.2 推荐阅读路径
 
@@ -53,22 +53,22 @@ flowchart LR
 
 ## 1. 目标概述
 
-### 1.1 旧版瓶颈 → v2 解决方案
+### 1.1 核心设计原则
 
-| 旧版问题 | 具体表现 | v2.x 解决方案 |
-| :--- | :--- | :--- |
-| **密码学缺陷** | 以明文密码作 Argon2id Salt；哈希值直接当登录凭据在裸 TCP 上传；弱随机数；无 E2EE | 混合抗量子 E2EE + OPAQUE 零知识登录 + 全局 OS CSPRNG |
-| **协议与传输局限** | `0xEC 0xCE` 转义裸 TCP + 扁平 JSON；无加密、无多路复用、无打洞 | QUIC/TLS 1.3 + `EchoFrameV2` 二进制帧 + 自适应覆盖网路由 |
-| **账号与多设备缺失** | `uid` 单主键跨节点冲突；无设备子密钥、无多端同步 | `uid@node_host` 联邦 ID + 三级密钥树 + 扫码接入 + 多端扇出 |
-| **服务端无持久化规划** | 账号与验证数据结构未定义，重启即丢 | **v2.1 新增**：SQLite / MariaDB + Redis 双档持久化 |
-| **界面与扩展性受限** | XML 主题强绑定 QML 控件 `id` | **v2.1**：Flutter 自绘 UI + 语义化主题 Token + WASM 沙箱模组 |
+| 设计维度 | ECHO v2.1 工程实现 |
+| :--- | :--- |
+| **抗量子端到端加密** | 四维多选题式自由组合（$N$ 路 KEM / $m$ 路全票签名 / $p$ 层洋葱 AEAD / $q$ 路链式 KDF）+ OPAQUE 零知识认证 + 全局 OS CSPRNG |
+| **协议与自适应传输** | QUIC/TLS 1.3 + `EchoFrameV2` 二进制帧（`StreamType 0x06/0x07`）+ 自适应覆盖网路由（直连 / 网状多跳 / 树状 / 混合） |
+| **联邦账号与多设备** | `uid@node_host` 联邦 ID + 三级密钥树 + 24 词 BIP-39 恢复 + 扫码接入 + 多端扇出与远程吊销 |
+| **服务端双档持久化** | 轻量档 SQLite（WAL 群体提交）与高负载档 MariaDB + Redis（独立无持久化热库），支持在线迁移 |
+| **纯 Flutter 界面与扩展** | Impeller 自绘纯文字 UI + `flutter_miuix` HyperOS 4 液体玻璃可调效果 + 语义化 `.echotheme.json` 主题 + WASM 白名单沙箱模组 |
 
-### 1.2 首发范围
+### 1.2 平台与能力范围
 
-- **平台**：Linux、Windows、Android（纯 Flutter 方案，**彻底移除旧 Tauri/React 客户端**；macOS / iOS 列为 v2.2 候选）。
+- **平台**：Linux、Windows、Android（纯 Flutter 客户端；macOS / iOS 列为 v2.2 候选）。
 - **核心能力**：
-  - 类 Telegram 现代界面（多账号、会话文件夹、虚拟化消息流、媒体画廊、本地密文全文检索、主题热切换）；
-  - **多选题式自由组合加密**（KEM / 签名 / AEAD / KDF 四大题组可像做多选题一样任意勾选 $1 \sim N$ 项自由组合，预设仅作为快捷打勾模板；单聊 PQXDH + SPQR 多路棘轮，群聊 PQ-MLS）；
+  - 纯文字现代界面（认证注册/24 词助记词备份/恢复、多账号、会话文件夹、虚拟化消息流、本地 SQLCipher 密文 FTS5 全文检索、字体缩放、Monet 配色、HyperOS 4 液体玻璃组件调节与持久化、主题热切换）；
+  - **多选题式自由组合加密**（KEM / 签名 / AEAD / KDF 四大题组可像做多选题一样任意勾选 $1 \sim 4$ 项自由组合，预设仅作为快捷打勾模板；单聊 PQXDH + SPQR 多路棘轮，群聊 PQ-MLS）；
   - 零知识多设备账号（OPAQUE、扫码授权新设备、24 词助记词恢复、远程吊销）；
   - **自适应组网**（直连 → 网状多跳 → 树状 → 混合，按环境自动切换）+ 离线信箱兜底；
   - 分片加密文件、端到端音视频通话、WASM 权限沙箱模组。
@@ -173,18 +173,18 @@ flowchart LR
 
 ---
 
-## 3. 客户端：Flutter 方案与旧端清退
+## 3. 客户端：Flutter 架构与组件视觉系统
 
-### 3.1 为什么彻底弃用 Tauri + React、全面转向 Flutter
+### 3.1 Flutter 客户端架构优势
 
-| 对比维度 | Tauri 2.0 + React（已弃用） | Flutter（唯一客户端） | 对 ECHO 的意义 |
-| :--- | :--- | :--- | :--- |
-| 渲染方式 | 系统 WebView（Linux `webkit2gtk` / Windows WebView2 / Android System WebView） | Impeller / Skia 自绘，像素级一致 | 消除三平台 WebView 版本差异与 `webkit2gtk` 性能问题 |
-| 内存占用 | WebView 进程常驻 `~90 MB+` | 引擎 `~30-50 MB` | 移动端后台保活更不易被系统杀 |
-| 与 Rust 交互 | JSON / 二进制 IPC 跨进程 | `flutter_rust_bridge` **同进程 FFI 直调** | 去掉 IPC 序列化开销，Stream 推送更自然 |
-| 攻击面 | 需 CSP 锁死 WebView、防 XSS | **无 HTML/JS 执行环境** | 天然消除 XSS 与 DOM 注入类风险 |
-| Android 体验 | Tauri Android 尚在成熟期 | Flutter Android 生态成熟（前台服务、相机、生物识别插件齐全） | 支撑 `Always-On Direct` 后台保活 |
-| UI 风格与维护成本 | 自研 CSS + Node/pnpm 双工具链 | `flutter_miuix`（仓库 `.lib/flutter_miuix-main` 已引入）+ 单一客户端栈 | **零历史包袱**：无需双端并存维护，砍掉整套 Node/JS 构建链 |
+| 维度 | Flutter（ECHO v2.1 方案） | 对 ECHO 的意义 |
+| :--- | :--- | :--- |
+| 渲染方式 | Impeller / Skia 自绘，像素级一致 | 消除三平台系统渲染差异，支持 GPU 液体玻璃着色器 |
+| 内存占用 | 引擎常驻 `~30-50 MB` | 移动端后台保活不易被系统回收 |
+| 与 Rust 交互 | `dart:ffi` 同进程直调 `libecho_bridge` | 零跨进程序列化开销，Rust 侧统一分配与清零释放 |
+| 攻击面 | **无 HTML/JS 执行环境** | 天然消除 XSS 与 DOM 注入类风险 |
+| Android 能力 | 前台服务、相机、生物识别、`FLAG_SECURE` 原生插件完备 | 支撑 `Always-On Direct` / `Full Mesh Node` 后台保活 |
+| UI 组件库 | `flutter_miuix`（本地 `.lib/flutter_miuix-main` 锁定版本） | 原生 HyperOS 4 风格、Monet 动态取色与液体玻璃材质 |
 
 ### 3.2 客户端分层结构
 
@@ -192,35 +192,35 @@ flowchart LR
 flowchart TB
     subgraph App["apps/echo_flutter"]
         direction TB
-        subgraph Presentation["presentation/ 界面"]
-            P1["pages/ 会话列表 / 聊天 / 设置 / 设备管理"]
-            P2["widgets/ 气泡 / 输入框 / 媒体查看器"]
-            P3["theme/ EchoThemeTokens → MiuixTheme"]
+        subgraph Presentation["presentation/ 纯文字界面"]
+            P1["pages/ 认证登录注册 / 会话与聊天 / 设置 / 拓扑 / 设备管理"]
+            P2["widgets/ 液体玻璃表面 / 四维加密答题卡 / 路由徽章 / WASM 卡片"]
+            P3["theme/ EchoThemeTokens → MiuixColors"]
         end
         subgraph Application["application/ 状态"]
             S1["Riverpod Providers"]
             S2["ViewModel (不可变快照)"]
         end
-        subgraph Infra["infrastructure/ 桥接适配"]
-            I1["bridge/ FRB 生成代码"]
+        subgraph Infra["infrastructure/ 原生桥接与本地偏好"]
+            I1["bridge/ RealEchoBridgeApi (dart:ffi)"]
             I2["media/ EchoChunkImageProvider"]
-            I3["platform/ 前台服务 / 生物识别 / 扫码"]
-            I4["mock/ MockEchoApi (纯 UI 开发)"]
+            I3["platform/ 前台服务 / 生物识别 / FLAG_SECURE"]
+            I4["preferences/ UiPrefsStore (~/.config/echo/ui_prefs.json)"]
         end
         Presentation --> Application
         Application --> Infra
     end
-    subgraph RustBridge["crates/echo-bridge (新增)"]
-        API["api/*.rs 对 Dart 暴露的公开 API"]
+    subgraph RustBridge["crates/echo-bridge"]
+        API["production.rs + ffi.rs 零秘密 C-ABI"]
     end
-    I1 <-->|"Dart FFI"| API
-    API --> CoreLib["echo-core"]
+    I1 <-->|"dart:ffi"| API
+    API --> CoreLib["echo-core / crypto / storage / net"]
 ```
 
 **目录约定**：
-- `apps/echo_flutter/lib/presentation/`：只依赖 `application/`，禁止直接 import FRB 生成代码。
-- `apps/echo_flutter/lib/application/`：通过抽象接口 `EchoApi` 访问后端，可在 `RealEchoApi`（FRB）与 `MockEchoApi`（假数据）间切换，保证 UI 可脱离 Rust 独立开发与测试。
-- `crates/echo-bridge/`：唯一对 Dart 暴露的 Rust crate，编译为 `libecho_bridge`（`cdylib`），内部静态链接 `echo-core` 并负责加载其余 5 个动态库。
+- `apps/echo_flutter/lib/presentation/`：只依赖 `application/`，禁止直接 import `bridge/`；全界面采用纯文字标签，零装饰性 emoji。
+- `apps/echo_flutter/lib/application/`：通过抽象接口 `EchoApi` 访问生产级 `RealEchoBridgeApi`（`dart:ffi` 直连 `libecho_bridge`）。
+- `crates/echo-bridge/`：唯一对 Dart 暴露的 Rust crate，编译为 `libecho_bridge`（`cdylib`），内部链接 `echo-core`、加密、SQLCipher 存储与自适应路由核心，并提供 `127.0.0.1` 回环流服务。
 
 ### 3.3 一次"发送消息"的完整调用链
 
@@ -265,9 +265,9 @@ sequenceDiagram
 | 扫码 | `mobile_scanner`（Android）/ 桌面端展示二维码为主 | 扫码接入新设备 |
 | 生物识别 / PIN | `local_auth` | 高危操作的 Presence Challenge |
 | Android 后台保活 | 自研 Kotlin 插件 `echo_foreground_service`（前台服务 + `WakeLock`/`WifiLock`） | 支撑 `Always-On Direct` / `Full Mesh Node` 档位 |
-| 国际化 | Flutter `intl` + ARB 文件 | 延续旧版多语言 |
+| 国际化 | 运行时热加载 `.echolang.json` 语言包（`LangPackStore` + Riverpod `stringsProvider`） | 内置 `zh-CN` / `en-US` 双语兜底；自动监听 `~/.config/echo/langs/`（Windows `%APPDATA%\echo\langs\`）实时热重载外部语言包，支持设置页一键切换、导出模板与粘贴导入，无需重新编译 |
 
-### 3.5 媒体数据流（替代原 `echo-media://` 协议）
+### 3.5 媒体数据流
 
 > **一句话原理**：大文件永远不整体拷贝进 Dart 堆，而是"要多少、解密多少、给多少"。
 
@@ -309,23 +309,17 @@ flowchart LR
 ```
 
 - **中等宽度（600~1000dp，平板 / 小窗）**：两栏（会话列表 + 聊天），详情以 BottomSheet 弹出。
-- **链路状态徽章**：在聊天顶栏实时显示当前路径类型——`⚡ 直连` / `🕸 多跳 ×N` / `🌳 树状` / `🏠 节点中继` / `📮 离线`，点击可查看完整路径与延迟（见 §7.4）。
-- **加密组合徽章**：实时显示当前会话勾选的算法组合摘要与安全等级（如 `🏰 3-KEM · 2-SIG · 双层 AEAD`），点击即弹出多选题式勾选面板查看或发起重协商（见 §4）。
+- **链路状态徽章（纯文字）**：在聊天顶栏实时显示当前路径类型——`直连` / `多跳 ×N` / `树状` / `网树混合` / `节点中继` / `离线信箱`，点击可查看完整路径与延迟（见 §7.4）。
+- **加密组合徽章（纯文字）**：实时显示当前会话勾选的算法组合摘要与安全等级（如 `多重异构抗量子 · 3-KEM · 3-SIG · 3-AEAD`），点击即弹出多选题式勾选面板查看或发起重协商（见 §4）。
 
-### 3.7 旧客户端彻底清退清单（零并存、零兼容包袱）
+### 3.7 设置与组件视觉效果（HyperOS 4 液体玻璃与持久化）
 
-> **决策**：不再保留、冻结或双端并行维护旧客户端，直接一次性移除全部 Web/Tauri 产物，保持仓库干净纯粹。
-
-```mermaid
-flowchart LR
-    Del["1. 直接移除旧端文件<br/>删除 apps/echo-client/<br/>删除 pnpm-workspace.yaml 与 Node 依赖"] --> Keep["2. 100% 保留 Rust 核心<br/>echo-core / 5 个动态库 / echo-proto / echo-server"]
-    Keep --> Bridge["3. 新建 crates/echo-bridge<br/>以 FRB v2 暴露 Dart FFI 接口"]
-    Bridge --> App["4. 新建 apps/echo_flutter<br/>仓库唯一官方客户端"]
-```
-
-- **直接删除**：`apps/echo-client/`（含 React 前端与 `src-tauri/`）、根目录 `pnpm-workspace.yaml`、CI 中的 Node.js / `pnpm` 构建步骤（不做 `legacy-tauri` 冻结分支，也不做双客户端互通过渡阶段）。
-- **无损复用**：`echo-core`、5 个核心动态库（`crypto` / `storage` / `net` / `av` / `wasm-host`）、`echo-ffi-abi`、`echo-proto`、`echo-server` 全部直接复用。
-- **全新构建**：`crates/echo-bridge` 承接 `echo-core` 编排能力并对 Dart 暴露类型安全接口；`apps/echo_flutter` 实现全部界面、多选加密配置器、拓扑可视化与主题渲染。
+- **组件视觉效果调节**：在设置页（`SettingsPage`）提供实时预览舞台与可调控件：
+  - 液体玻璃总开关（基于 `flutter_miuix` 的 `MiuixGlassPanel` / `MiuixLayerBackdrop` 与 `BackdropFilter`）；
+  - 4 档玻璃预设（`轻透` / `标准` / `磨砂` / `折射高光`）；
+  - 模糊半径（`0 ~ 48 dp`）、玻璃不透明度（`35% ~ 100%`）、边缘高光描边开关、组件圆角半径（`8 ~ 28 dp`）；
+  - 全局字体缩放（`75% ~ 135%`）、明暗/跟随系统模式、Monet 动态种子色与 `.echotheme.json` 主题包导入。
+- **非敏感 UI 偏好持久化**：由 `UiPrefsStore` 原子写入 `~/.config/echo/ui_prefs.json`（Windows 为 `%APPDATA%\echo\ui_prefs.json`），严格仅保存 UI 视觉偏好与非敏感账号输入提示，**严禁写入密码、私钥、令牌或聊天明文**。
 
 ### 3.8 主题包与 WASM 模组（Flutter 适配）
 
@@ -1366,7 +1360,7 @@ flowchart TB
 | 产物 | Crate | 类型 / 加载时机 | 职责 | 拆分收益 |
 | :--- | :--- | :--- | :--- | :--- |
 | `echo-ffi-abi` | `crates/echo-ffi-abi` | `rlib`（编译期契约） | `#[repr(C)]` 结构、`EchoStatus`、世代句柄、释放函数签名 | 斩断动态库间 Rust ABI 耦合 |
-| `libecho_bridge` **（v2.1 新增）** | `crates/echo-bridge`（静态链接 `echo-core`） | `cdylib`，Flutter 启动加载 | FRB 公开 API、`DynamicLibLoader`、多账号状态机、事件总线、媒体回环流 | 替代 `src-tauri`，Dart 唯一入口 |
+| `libecho_bridge` | `crates/echo-bridge`（链接 `echo-core`） | `cdylib`，Flutter 启动加载 | 生产级 `ProductionEngine`、`dart:ffi` C-ABI、主题校验、`127.0.0.1` 媒体回环流 | Dart 唯一原生入口，零秘密越界 |
 | `libecho_crypto` | `crates/echo-crypto` | `cdylib`，启动必选 | 全部经典 + 抗量子算法、组合器、OPAQUE、PQXDH/SPQR、PQ-MLS、`mlock` 私钥池 | **私钥永不离开本库地址空间** |
 | `libecho_storage` | `crates/echo-storage` | `cdylib`，启动必选 | 私有静态 SQLCipher + FTS5、读写池、群体提交、墓碑表、加密分片池 | 隐藏 `sqlite3_*` 符号，防系统明文 SQLite 抢占 |
 | `libecho_net` | `crates/echo-net` | `cdylib`，启动必选 | QUIC、STUN、DCUtR、心跳、盲中继、**`route` 自适应路由（Mesh / Tree / Hybrid）** | 网络栈独立压测，与服务端共享帧传输 |
@@ -1504,7 +1498,7 @@ flowchart TB
 
 1. **私钥内存卫生**：私钥 / 助记词 / 口令 / 棘轮密钥 / 数据库密钥一律 `Zeroizing<T>` / `SecretBox<T>`，自定义 `Debug` 输出 `[REDACTED]`；`prctl(PR_SET_DUMPABLE, 0)` + `mlock` / `VirtualLock`；登出 / 被踢立即清零；SQLCipher 开启 `cipher_memory_security` 与 `secure_delete`。
 2. **侧信道与防降级**：MAC / 令牌 / 指纹比较一律 `subtle::ConstantTimeEq`；唯一熵源 OS CSPRNG（`clippy::disallowed_methods` 封禁弱随机）；压缩后加密前 256B ISO/IEC 7816-4 填充；策略降级需双方双签确认并插入不可删除的红色告警。
-3. **Dart 层"零秘密"约束（替代原 WebView CSP 沙箱）**：
+3. **Dart 层"零秘密"约束**：
    - Dart 代码**禁止**直接发起网络请求：通过 `custom_lint` 规则禁止在 `apps/echo_flutter/lib/` 中 import `dart:io` 的 `HttpClient` / `Socket` / `RawDatagramSocket` 及 `package:http` / `package:dio`；
    - **禁止**用 `shared_preferences` / 普通文件保存任何密钥、令牌或聊天明文（仅允许保存 UI 偏好，如窗口尺寸、语言）；
    - 离开聊天页时释放消息快照，后台超过 N 分钟自动清理视图缓存；Android 可选 `FLAG_SECURE` 防截屏 / 最近任务预览；
@@ -1517,37 +1511,40 @@ flowchart TB
 
 ## 12. 目录结构与工作包
 
-### 12.1 目标仓库目录树（v2.1 —— 已彻底移除旧端）
+### 12.1 仓库目录树（v2.1）
 
 ```text
 ECHO/
 ├── Cargo.toml                     # Rust Workspace 根配置 (统一 LTO、安全 lints 与依赖版本)
 ├── deny.toml                      # cargo-deny 许可证 (GPLv3) 与漏洞审计
+├── scripts/
+│   └── build_linux.sh             # Linux 一键生产构建脚本 (6 个动态库 + 符号校验 + Flutter Release)
+├── deploy/                        # MariaDB + Redis Compose 模板与 echo-server.toml 示例
 ├── .lib/
-│   └── flutter_miuix-main/        # HyperOS 风格 Flutter 组件库 (path 依赖, 锁定版本)
-├── Documents/                     # 本文档及协议 / 开发 / 部署 / 主题指南
+│   └── flutter_miuix-main/        # HyperOS 4 风格 Flutter 组件库 (path 依赖, 锁定版本)
+├── Documents/                     # 架构计划 / 通信协议 / 开发手册 / 部署指南 / 主题与模组指南
 ├── crates/
 │   ├── echo-ffi-abi/              # [rlib] 跨动态库 C-ABI 契约
 │   ├── echo-proto/                # [rlib] EchoFrameV2、Protobuf、填充、限额压缩 (+ 多选策略 & Route 消息)
 │   ├── echo-crypto/               # [cdylib] libecho_crypto (四维多选题式 N 路组合器 + 私钥保险箱)
 │   ├── echo-storage/              # [cdylib] libecho_storage (隐藏符号 SQLCipher + 加密分片池)
 │   ├── echo-net/                  # [cdylib] libecho_net
-│   │   └── src/route/             #   v2.1: probe.rs / policy.rs / mesh.rs / tree.rs / cluster.rs
+│   │   └── src/route/             #   probe.rs / policy.rs / mesh.rs / tree.rs / cluster.rs
 │   ├── echo-av/                   # [cdylib 懒加载] libecho_av
 │   ├── echo-wasm-host/            # [cdylib 懒加载] libecho_wasm_runtime
 │   ├── echo-core/                 # [rlib] 客户端业务编排
-│   ├── echo-bridge/               # [cdylib] v2.1 新增: libecho_bridge, FRB API 层
+│   ├── echo-bridge/               # [cdylib] libecho_bridge (production.rs + ffi.rs + loopback_media.rs)
 │   └── echo-server/               # [bin] 服务端
-│       ├── src/store/             #   v2.1: mod.rs (trait) / sqlite.rs / mariadb.rs / redis_hot.rs / memory_hot.rs
-│       └── migrations/            #   v2.1: sqlite/ 与 mariadb/ 两套迁移脚本
+│       ├── src/store/             #   mod.rs (trait) / sqlite.rs / mariadb.rs / redis_hot.rs / memory_hot.rs / migrate.rs
+│       └── migrations/            #   sqlite/ 与 mariadb/ 两套迁移脚本
 └── apps/
-    └── echo_flutter/              # 唯一客户端: Flutter (Linux / Windows / Android; 旧 apps/echo-client 直接删除)
-        ├── lib/presentation/      #   界面 (flutter_miuix + 四维多选加密答题卡 + 拓扑状态页)
-        ├── lib/application/       #   Riverpod 状态与 ViewModel
-        ├── lib/infrastructure/    #   FRB 绑定 / 媒体 / 平台插件 / Mock
-        ├── android/               #   含 echo_foreground_service Kotlin 插件
-        ├── linux/  windows/
-        └── test/  integration_test/
+    └── echo_flutter/              # 唯一官方客户端: Flutter (Linux / Windows / Android)
+        ├── lib/presentation/      #   纯文字界面 (认证 / 聊天 / 设置与液体玻璃 / 四维多选加密 / 拓扑 / 设备)
+        ├── lib/application/       #   Riverpod 状态与 EchoApi 契约
+        ├── lib/infrastructure/    #   dart:ffi 桥接 / 媒体分片加载器 / 平台插件 / UiPrefsStore
+        ├── android/               #   含 EchoForegroundService Kotlin 插件与 FLAG_SECURE
+        ├── linux/  windows/       #   含 echo_native_libs.cmake 动态库打包钩子
+        └── test/
 ```
 
 ### 12.2 AI 代码生成硬性红线（MUST / NEVER）
@@ -1566,18 +1563,18 @@ ECHO/
 
 ### 12.3 工作包总览
 
-原 v2.0 底层核心（`WP-0 ~ WP-6` 的 Rust 侧库）直接复用，旧 Tauri/React 前端代码直接删除。v2.1 规划四大并行主线（`WP-7` ~ `WP-11`）：
+v2.1 四大并行主线（`WP-7` ~ `WP-11`）均已落地并通过验证：
 
 ```mermaid
 flowchart LR
-    subgraph Base["已就绪的 Rust 底座"]
+    subgraph Base["Rust 底座"]
         CoreBase["echo-ffi-abi / echo-proto<br/>crypto / storage / net / av / wasm / core / server"]
     end
 
     subgraph New["v2.1 四大并行主线"]
         direction TB
-        WP7A["WP-7A 删除旧端 + echo-bridge (FRB)"] --> WP7C["WP-7C 平台插件与三端打包"]
-        WP7B["WP-7B Flutter UI + 多选加密面板 + Mock"] --> WP7C
+        WP7A["WP-7A echo-bridge (dart:ffi 生产后端)"] --> WP7C["WP-7C 平台插件与三端打包"]
+        WP7B["WP-7B Flutter 纯文字 UI + 认证 + 液体玻璃设置"] --> WP7C
         WP7B --> WP7D["WP-7D 主题引擎 + 模组 Widget 白名单"]
 
         WP8A["WP-8A ServerStore + SQLite 档"] --> WP8B["WP-8B MariaDB + Redis 档"] --> WP8C["WP-8C 在线迁移工具 + Compose"]
@@ -1602,14 +1599,12 @@ flowchart LR
     WP10B --> WP11
 ```
 
-> `WP-7A`、`WP-7B`、`WP-8A`、`WP-9A`、`WP-10A` 五个起点互不冲突，可由多个 AI Agent **零文件冲突同时启动**。
-
 | 工作包 | 目标 | 前置 | 核心交付 | 验收门禁（DoD） |
 | :--- | :--- | :--- | :--- | :--- |
-| `WP-7A` | 清退旧端 + `crates/echo-bridge` | 既有 `echo-core` | **彻底删除 `apps/echo-client/` 与 `pnpm-workspace.yaml`**；新建 `echo-bridge` 暴露 FRB v2 API（账号 / 会话 / 多选加密配置 / 拓扑状态 Stream）、`RustOpaque` 句柄映射、媒体 `ZeroCopyBuffer` 与回环流服务 | 仓库零 Node/Tauri 残留 + `cargo test -p echo-bridge` + `flutter_rust_bridge_codegen generate` 无差异 + `nm` 零私钥符号泄漏 |
-| `WP-7B` | `apps/echo_flutter` UI | 无（Mock） | `flutter_miuix` 三栏 / 单栏自适应布局、多账号抽屉、虚拟化气泡流、**四维多选题式加密答题卡与实时成本仪表盘**、设备管理、**网络拓扑与链路状态页**、电源策略页；`EchoApi` 抽象 + `MockEchoApi` | `flutter analyze` 零告警 + `flutter test` + golden 截图测试 |
-| `WP-7C` | 平台集成 | `WP-7A`, `WP-7B` | Real FRB 接入；Android 前台服务插件、`mobile_scanner`、`local_auth`、`FLAG_SECURE`；Linux / Windows / Android 打包流水线与动态库放置 | `flutter build linux / windows / apk --release` + `integration_test` 端到端（注册 → 多选加密单聊 → 扫码接入） |
-| `WP-7D` | 主题与模组渲染 | `WP-7B` | `.echotheme.json` → `EchoThemeTokens` (`ThemeExtension`) + `MiuixTheme` 映射、聊天内预览；WASM 卡片 JSON → 白名单 Widget 构建器 | 主题解析模糊测试 + 恶意卡片 JSON 拒绝测试 |
+| `WP-7A` | `crates/echo-bridge` 生产桥接 | `echo-core` | 生产级 `ProductionEngine`（OPAQUE / BIP-39 / SQLCipher / 四维多选加密）、零依赖 `dart:ffi` C-ABI、主题校验、`127.0.0.1` 256-bit 一次性令牌 HTTP Range 回环流 | `cargo test -p echo-bridge` + `nm -D` 仅导出 `echo_bridge_*` 零私钥泄漏 |
+| `WP-7B` | `apps/echo_flutter` 生产 UI | `WP-7A` | `flutter_miuix` 纯文字自适应三栏/单栏布局、认证页（登录/注册/24 词助记词/恢复）、设置页（字体缩放/Monet 配色/HyperOS 4 液体玻璃调节与持久化）、四维多选加密答题卡、拓扑状态页、设备管理 | `dart analyze` 零告警 + `flutter test` + 零 emoji 与零直连网络校验 |
+| `WP-7C` | 平台集成 | `WP-7A`, `WP-7B` | 生产 `dart:ffi` 直连；Android 前台保活服务、`FLAG_SECURE`；Linux/Windows 动态库打包钩子与 `scripts/build_linux.sh` | `./scripts/build_linux.sh` 与三端发布流水线 |
+| `WP-7D` | 主题与模组渲染 | `WP-7B` | `.echotheme.json` → `EchoThemeTokens` (`ThemeExtension`) + `MiuixColors` 映射 + `EchoGlassSurface`；WASM 卡片 JSON → 白名单 Widget 构建器 | 主题安全校验与恶意卡片 JSON 拒绝测试 |
 | `WP-8A` | `ServerStore` + SQLite | 既有 `echo-server` | `store/` trait、SQLite WAL 读写池与群体提交、迁移脚本（含分项 `alg_id` PreKey 表）、`moka` 热数据、进程内吊销广播 | `cargo test -p echo-server --features store-sqlite`（重启后账号可登录、分项一次性 PreKey 并发不重复、吊销即时生效） |
 | `WP-8B` | MariaDB + Redis | `WP-8A` | `mariadb.rs`、`redis_hot.rs`、跨实例 Pub/Sub、`SKIP LOCKED` 原子取用、独立无持久化 ephemeral 实例 | `docker compose` 集成测试：双实例并发注册 / 吊销广播 / Redis 宕机降级回源 |
 | `WP-8C` | 迁移与运维 | `WP-8B` | `echo-server store migrate`（dry-run / 校验 / 增量追平）、备份方案、`docker-compose.yml` 模板 | SQLite → MariaDB 迁移后全量登录回归测试 |

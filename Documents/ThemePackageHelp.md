@@ -2,7 +2,7 @@
 
 本文档定义 **ECHO v2.1**（Flutter 客户端）的声明式语义化主题包格式，以及基于 `wasmtime` 组件模型（WIT）的权限沙箱模组开发规范。
 
-> v2.1 变化：主题 Token 格式**完全兼容 v2.0**，但客户端不再注入 CSS 变量，而是生成 Flutter `ThemeExtension` 并映射到 `flutter_miuix` 主题；模组卡片从"HTML 白名单渲染"改为"Flutter Widget 白名单渲染"。
+> 架构说明：主题包在 Rust 侧严格校验后生成 Flutter `ThemeExtension` 并映射到 `flutter_miuix` 主题（支持与 HyperOS 4 液体玻璃组件参数协同）；WASM 模组卡片完全通过 Flutter 原生 Widget 白名单构建渲染，零 HTML / JS 执行路径。
 
 ---
 

@@ -1,5 +1,6 @@
 //! `libecho_net` — QUIC 4-level priority framing, NAT keepalive heartbeat coalescing,
-//! STUN/`DCUtR`/blind relay, 4-tier `MobilePowerMeshPolicy`, and adaptive group topology (WP-1C).
+//! STUN/`DCUtR`/blind relay, 4-tier `MobilePowerMeshPolicy`, and v2.1 Adaptive Overlay Routing
+//! (WP-1C + WP-9A..WP-9D).
 
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
@@ -10,6 +11,7 @@ pub mod heartbeat;
 pub mod mesh;
 pub mod policy;
 pub mod quic;
+pub mod route;
 pub mod stun;
 pub mod transport;
 pub mod wire_client;

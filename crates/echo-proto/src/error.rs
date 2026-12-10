@@ -31,6 +31,10 @@ pub enum ProtoError {
     #[error("unknown compression algorithm bits: {0:#04X}")]
     UnknownCompression(u8),
 
+    /// Reserved bits `[7:3]` in `Flags` were non-zero (must be zero per CPHelp v2.1 §1.2).
+    #[error("non-zero reserved flag bits: {0:#04X}")]
+    InvalidReservedFlags(u8),
+
     /// Frame payload exceeds the strict maximum bound for its stream type.
     #[error("frame payload too large: {actual} bytes exceeds limit {limit} bytes")]
     FrameTooLarge {

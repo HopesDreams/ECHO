@@ -1,0 +1,54 @@
+# ECHO v2.1 WP-8B Integration Test Stack (MariaDB 10.11 + Redis 7 Cache + Non-Persistent Ephemeral Redis)
+# Usage: docker compose -f deploy/compose.test.yml up -d
+
+services:
+  mariadb-test:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: echo_test
+      MARIADB_USER: echo_test
+      MARIADB_PASSWORD: echo_test_password
+      MARIADB_ROOT_PASSWORD: echo_test_root_password
+    ports:
+      - "127.0.0.1:13306:3306"
+    volumes:
+      - ../crates/echo-server/migrations/mariadb/0001_init.sql:/docker-entrypoint-initdb.d/0001_init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - echo-test-net
+
+  redis-cache-test:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "PING"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks:
+      - echo-test-net
+
+  # Dedicated non-persistent Redis instance for ephemeral OTP / regticket / OPAQUE KE / pair keys.
+  # echo-server verifies `CONFIG GET save` == "" and `CONFIG GET appendonly` == "no" at startup.
+  redis-ephemeral-test:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:16380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "PING"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks:
+      - echo-test-net
+
+networks:
+  echo-test-net:
+    driver: bridge

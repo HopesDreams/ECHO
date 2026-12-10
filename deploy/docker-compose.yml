@@ -1,0 +1,93 @@
+# ECHO v2.1 Production High-Load Stack (MariaDB + Redis Cache + Non-Persistent Ephemeral Redis)
+# Reference: Documents/DEPLOYMENT.md §1.3 & Documents/PLAN.md §6.3-§6.7
+#
+# Required environment variables:
+#   ECHO_DB_PASS       - MariaDB application password (least-privilege DML user)
+#   ECHO_DB_ROOT_PASS  - MariaDB root password (schema migrations only)
+#   ECHO_REDIS_PASS    - Redis authentication password (internal bridge network only)
+
+services:
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: echo
+      MARIADB_USER: echo
+      MARIADB_PASSWORD: ${ECHO_DB_PASS}
+      MARIADB_ROOT_PASSWORD: ${ECHO_DB_ROOT_PASS}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ../crates/echo-server/migrations/mariadb/0001_init.sql:/docker-entrypoint-initdb.d/0001_init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+    networks:
+      - echo-internal
+
+  # Reconstructible cache, session lookup acceleration, rate limiting, and chan:revocation Pub/Sub.
+  redis-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${ECHO_REDIS_PASS}"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${ECHO_REDIS_PASS}", "PING"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - echo-internal
+
+  # Strictly non-persistent ephemeral store for OTP / regticket / OPAQUE KE / QR pairing.
+  # Persistence MUST remain disabled (--save "" --appendonly no); echo-server refuses startup otherwise.
+  redis-ephemeral:
+    image: redis:7-alpine
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--requirepass",
+        "${ECHO_REDIS_PASS}",
+      ]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${ECHO_REDIS_PASS}", "PING"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - echo-internal
+
+  echo-server:
+    image: echo-server:v2.1
+    command: ["--config", "/etc/echo/echo-server.toml", "--bind", "0.0.0.0:7443"]
+    environment:
+      ECHO_DB_PASS: ${ECHO_DB_PASS}
+      ECHO_REDIS_PASS: ${ECHO_REDIS_PASS}
+      RUST_LOG: info
+    volumes:
+      - ./echo-server.toml.example:/etc/echo/echo-server.toml:ro
+    ports:
+      - "7443:7443/tcp"
+      - "7443:7443/udp"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-ephemeral:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - echo-internal
+
+volumes:
+  mariadb-data:
+
+networks:
+  echo-internal:
+    driver: bridge

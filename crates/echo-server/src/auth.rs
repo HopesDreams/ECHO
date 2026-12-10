@@ -32,6 +32,14 @@ pub enum ServerError {
     #[error("quota exceeded: {0}")]
     QuotaExceeded(String),
 
+    /// Conflict such as duplicate account or already-revoked device.
+    #[error("conflict: {0}")]
+    Conflict(String),
+
+    /// Persistence or hot-store error.
+    #[error("storage error: {0}")]
+    Storage(String),
+
     /// Underlying crypto error.
     #[error("crypto error: {0}")]
     Crypto(#[from] echo_crypto::CryptoError),

@@ -50,6 +50,10 @@ pub enum EchoStatus {
     ErrNotFound = -21,
     /// Network transport unreachable or timed out.
     ErrNetworkUnreachable = -30,
+    /// Overlay routing layer could not find any reachable path (v2.1).
+    ErrNoRoute = -31,
+    /// Multi-hop packet exceeded its `hop_limit` (v2.1).
+    ErrHopLimitExceeded = -32,
     /// Operation denied by capability sandbox or permission policy.
     ErrPermissionDenied = -40,
     /// An internal Rust panic was caught at the FFI boundary.
@@ -79,6 +83,8 @@ impl EchoStatus {
             -20 => Some(Self::ErrStorageIo),
             -21 => Some(Self::ErrNotFound),
             -30 => Some(Self::ErrNetworkUnreachable),
+            -31 => Some(Self::ErrNoRoute),
+            -32 => Some(Self::ErrHopLimitExceeded),
             -40 => Some(Self::ErrPermissionDenied),
             -99 => Some(Self::ErrInternalPanic),
             _ => None,

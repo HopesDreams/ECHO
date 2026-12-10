@@ -27,10 +27,23 @@ impl StreamPriority {
     #[inline]
     pub const fn for_stream_type(st: StreamType) -> Self {
         match st {
-            StreamType::Control | StreamType::CallSignaling => Self::P0RealtimeControl,
-            StreamType::Chat => Self::P1ChatAndAck,
+            StreamType::Control | StreamType::CallSignaling | StreamType::Route => {
+                Self::P0RealtimeControl
+            }
+            StreamType::Chat | StreamType::Routed => Self::P1ChatAndAck,
             StreamType::Sync => Self::P2SyncAndThumb,
             StreamType::FileChunk => Self::P3FileChunk,
+        }
+    }
+
+    /// Converts a raw priority index (`0..=3`, e.g. from `RoutedEnvelope.priority`) into [`StreamPriority`].
+    #[inline]
+    pub const fn from_u32(v: u32) -> Self {
+        match v {
+            0 => Self::P0RealtimeControl,
+            1 => Self::P1ChatAndAck,
+            2 => Self::P2SyncAndThumb,
+            _ => Self::P3FileChunk,
         }
     }
 }
@@ -46,6 +59,16 @@ impl PriorityFrameQueue {
     /// Encodes and enqueues an [`EchoFrameV2`] into its matching priority lane.
     pub fn enqueue(&mut self, frame: &EchoFrameV2) -> Result<(), NetError> {
         let prio = StreamPriority::for_stream_type(frame.stream_type);
+        self.enqueue_with_priority(frame, prio)
+    }
+
+    /// Encodes and enqueues an [`EchoFrameV2`] using an explicit [`StreamPriority`]
+    /// (used by `StreamType::Routed` to inherit inner payload priority).
+    pub fn enqueue_with_priority(
+        &mut self,
+        frame: &EchoFrameV2,
+        prio: StreamPriority,
+    ) -> Result<(), NetError> {
         let wire = frame.encode()?;
         self.queues[prio as usize].push_back(wire);
         Ok(())

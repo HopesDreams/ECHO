@@ -22,6 +22,18 @@ pub enum NetError {
     #[error("network peer unreachable: {0}")]
     Unreachable(String),
 
+    /// Overlay routing layer could not find any reachable path (`EchoStatus::ErrNoRoute`).
+    #[error("no overlay route available: {0}")]
+    NoRoute(String),
+
+    /// Multi-hop packet exceeded its `hop_limit` (`EchoStatus::ErrHopLimitExceeded`).
+    #[error("routed packet hop limit exceeded: {0}")]
+    HopLimitExceeded(String),
+
+    /// Route announcement or forwarded packet rejected by trust-domain or signature check.
+    #[error("untrusted route control or payload: {0}")]
+    UntrustedRoute(String),
+
     /// Protocol framing error.
     #[error("protocol error: {0}")]
     Proto(#[from] echo_proto::ProtoError),
@@ -32,8 +44,12 @@ impl From<&NetError> for EchoStatus {
         match err {
             NetError::InvalidArg(_) | NetError::Proto(_) => EchoStatus::ErrInvalidArg,
             NetError::QuotaExceeded(_) => EchoStatus::ErrQuotaExceeded,
-            NetError::PolicyDenied(_) => EchoStatus::ErrPermissionDenied,
+            NetError::PolicyDenied(_) | NetError::UntrustedRoute(_) => {
+                EchoStatus::ErrPermissionDenied
+            }
             NetError::Unreachable(_) => EchoStatus::ErrNetworkUnreachable,
+            NetError::NoRoute(_) => EchoStatus::ErrNoRoute,
+            NetError::HopLimitExceeded(_) => EchoStatus::ErrHopLimitExceeded,
         }
     }
 }

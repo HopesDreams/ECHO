@@ -1,13 +1,20 @@
-//! `echo-server` — Self-hosted / federated ECHO v2 node & `--public-rendezvous` coordinator (WP-2A).
+//! `echo-server` — Self-hosted / federated ECHO v2.1 node server & `store migrate` CLI.
 
 #![forbid(unsafe_code)]
-
-pub mod auth;
-pub mod mailbox;
-pub mod rendezvous;
-pub mod server;
+#![warn(missing_docs)]
 
 use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::Arc;
+
+use echo_server::auth::ServerError;
+use echo_server::server::{bind_node_server_with_state, NodeServerState};
+use echo_server::store::mariadb::{MariaDbConfig, MariaDbStore};
+use echo_server::store::memory_hot::MemoryHotStore;
+use echo_server::store::migrate::{migrate_store, migrate_store_incremental};
+use echo_server::store::redis_hot::{RedisClusterBus, RedisHotStore};
+use echo_server::store::sqlite::SqliteStore;
+use echo_server::store::{HotStore, ServerStore, StoreBackend, StoreConfig};
 use tracing::{error, info};
 
 #[tokio::main]
@@ -20,12 +27,19 @@ async fn main() {
         .init();
 
     let args: Vec<String> = std::env::args().collect();
+
+    if args.get(1).map(String::as_str) == Some("store") {
+        if let Err(e) = handle_store_cli(&args[2..]) {
+            error!("store command failed: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let public_rendezvous = args.iter().any(|arg| arg == "--public-rendezvous");
-    let bind_str = args
-        .windows(2)
-        .find(|w| w[0] == "--bind")
-        .map(|w| w[1].as_str())
-        .unwrap_or("127.0.0.1:7443");
+    let bind_str = flag_value(&args, "--bind").unwrap_or("127.0.0.1:7443");
+    let config_path = flag_value(&args, "--config");
+    let db_override = flag_value(&args, "--db");
 
     let addr: SocketAddr = match bind_str.parse() {
         Ok(a) => a,
@@ -35,13 +49,156 @@ async fn main() {
         }
     };
 
-    match server::bind_node_server(addr, public_rendezvous).await {
+    let state = match build_server_state(public_rendezvous, config_path, db_override) {
+        Ok(st) => st,
+        Err(e) => {
+            error!("failed to initialize echo-server storage: {e}");
+            return;
+        }
+    };
+
+    match bind_node_server_with_state(addr, state).await {
         Ok((bound, handle)) => {
-            info!("ECHO v2 node active on {bound}; press Ctrl+C to gracefully stop");
+            info!("ECHO v2.1 node active on {bound}; press Ctrl+C to gracefully stop");
             let _ = tokio::signal::ctrl_c().await;
             handle.abort();
         }
         Err(e) => error!("failed to start echo-server: {e}"),
+    }
+}
+
+fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
+    args.windows(2)
+        .find(|w| w[0] == flag)
+        .map(|w| w[1].as_str())
+}
+
+fn build_server_state(
+    public_rendezvous: bool,
+    config_path: Option<&str>,
+    db_override: Option<&str>,
+) -> Result<Arc<NodeServerState>, ServerError> {
+    if public_rendezvous {
+        return NodeServerState::new(true);
+    }
+
+    let mut cfg = match config_path {
+        Some(p) => StoreConfig::from_toml_file(Path::new(p))?,
+        None => StoreConfig::default(),
+    };
+
+    if let Some(db_path) = db_override {
+        cfg.backend = StoreBackend::Sqlite;
+        cfg.sqlite.path = db_path.to_owned();
+    }
+
+    match cfg.backend {
+        StoreBackend::Sqlite => {
+            let store: Arc<dyn ServerStore> = if config_path.is_none() && db_override.is_none() {
+                Arc::new(SqliteStore::open_in_memory()?)
+            } else {
+                Arc::new(SqliteStore::open_with_config(&cfg.sqlite)?)
+            };
+            let hot: Arc<dyn HotStore> = Arc::new(MemoryHotStore::new());
+            hot.assert_ephemeral_non_persistent()?;
+            Ok(NodeServerState::with_stores(false, store, hot))
+        }
+        StoreBackend::MariadbRedis => {
+            let mdb_cfg = MariaDbConfig::new(cfg.mariadb.clone())?;
+            let store: Arc<dyn ServerStore> = Arc::new(MariaDbStore::connect(mdb_cfg)?);
+            let bus = Arc::new(RedisClusterBus::default());
+            let hot: Arc<dyn HotStore> = Arc::new(RedisHotStore::connect(cfg.redis.clone(), bus)?);
+            hot.assert_ephemeral_non_persistent()?;
+            Ok(NodeServerState::with_stores(false, store, hot))
+        }
+    }
+}
+
+fn handle_store_cli(args: &[String]) -> Result<(), ServerError> {
+    match args.first().map(String::as_str) {
+        Some("migrate") => {
+            let from = flag_value(args, "--from").ok_or_else(|| {
+                ServerError::InvalidRequest("store migrate requires --from <sqlite_path>".into())
+            })?;
+            let to = flag_value(args, "--to").ok_or_else(|| {
+                ServerError::InvalidRequest("store migrate requires --to <target_path>".into())
+            })?;
+            let dry_run = args.iter().any(|a| a == "--dry-run");
+            let since_updated_at = flag_value(args, "--since-updated-at")
+                .map(|v| {
+                    v.parse::<u64>().map_err(|_| {
+                        ServerError::InvalidRequest(format!("invalid --since-updated-at '{v}'"))
+                    })
+                })
+                .transpose()?;
+            let since_mailbox_seq = flag_value(args, "--since-mailbox-seq")
+                .map(|v| {
+                    v.parse::<u64>().map_err(|_| {
+                        ServerError::InvalidRequest(format!("invalid --since-mailbox-seq '{v}'"))
+                    })
+                })
+                .transpose()?;
+
+            let src = open_store_target(from)?;
+            let dst = open_store_target(to)?;
+
+            let report = if since_updated_at.is_some() || since_mailbox_seq.is_some() {
+                migrate_store_incremental(
+                    src.as_ref(),
+                    dst.as_ref(),
+                    since_updated_at.unwrap_or(0),
+                    since_mailbox_seq.unwrap_or(0),
+                    dry_run,
+                )?
+            } else {
+                migrate_store(src.as_ref(), dst.as_ref(), dry_run)?
+            };
+
+            let summary = serde_json::to_string_pretty(&report)
+                .map_err(|e| ServerError::Storage(format!("serialize migration report: {e}")))?;
+            info!("migration complete:\n{summary}");
+
+            if !dry_run && !report.verified {
+                return Err(ServerError::Storage(
+                    "migration digest verification failed".into(),
+                ));
+            }
+            Ok(())
+        }
+        Some("backup") => {
+            let db = flag_value(args, "--db").ok_or_else(|| {
+                ServerError::InvalidRequest("store backup requires --db <sqlite_path>".into())
+            })?;
+            let to = flag_value(args, "--to").ok_or_else(|| {
+                ServerError::InvalidRequest("store backup requires --to <backup_path>".into())
+            })?;
+            let src = SqliteStore::open(Path::new(db), 2, 10, 200)?;
+            src.backup_to_path(Path::new(to))?;
+            info!("online SQLite backup written to {to}");
+            Ok(())
+        }
+        other => Err(ServerError::InvalidRequest(format!(
+            "unknown store subcommand {:?}; expected 'migrate' or 'backup'",
+            other
+        ))),
+    }
+}
+
+fn open_store_target(spec: &str) -> Result<Box<dyn ServerStore>, ServerError> {
+    if spec.starts_with("mysql://")
+        || spec.starts_with("mariadb://")
+        || spec.starts_with("mariadb+file://")
+    {
+        let cfg = MariaDbConfig::new(echo_server::store::MariaDbStoreConfig {
+            url: spec.to_owned(),
+            max_connections: 64,
+            read_replica_urls: Vec::new(),
+        })?;
+        Ok(Box::new(MariaDbStore::connect(cfg)?))
+    } else if spec.ends_with(".json") {
+        Ok(Box::new(MariaDbStore::open_file_backed(Path::new(spec))?))
+    } else {
+        Ok(Box::new(SqliteStore::open(Path::new(spec), 2, 10, 200)?))
     }
 }
 
@@ -53,9 +210,9 @@ mod tests {
     use echo_crypto::ratchet::generate_prekey_bundle;
     use echo_proto::models::CryptoPreset;
 
-    use crate::auth::{AuthDirectory, EphemeralEmailOtpStore};
-    use crate::mailbox::OfflineMailbox;
-    use crate::rendezvous::PublicRendezvousRelay;
+    use echo_server::auth::{AuthDirectory, EphemeralEmailOtpStore};
+    use echo_server::mailbox::OfflineMailbox;
+    use echo_server::rendezvous::PublicRendezvousRelay;
 
     #[test]
     fn sealed_sender_mailbox_auth_idempotency_and_batch_ack_purge() {
@@ -65,10 +222,14 @@ mod tests {
         let bad_cap = [0xBBu8; 32];
 
         // 1. Missing/unauthorized capability MUST be rejected
-        assert!(mbox.deliver_sealed(queue, &bad_cap, b"ct-1".to_vec()).is_err());
+        assert!(mbox
+            .deliver_sealed(queue, &bad_cap, b"ct-1".to_vec())
+            .is_err());
 
         mbox.authorize_capability(queue, good_cap);
-        assert!(mbox.deliver_sealed(queue, &bad_cap, b"ct-1".to_vec()).is_err());
+        assert!(mbox
+            .deliver_sealed(queue, &bad_cap, b"ct-1".to_vec())
+            .is_err());
 
         // 2. Duplicate retry MUST be idempotent (same seq, no duplicate stored)
         let seq1 = mbox.deliver_sealed(queue, &good_cap, b"ct-1".to_vec()).ok();
@@ -89,32 +250,43 @@ mod tests {
 
         // 4. Revoked capability is immediately rejected
         mbox.revoke_capability(queue, &good_cap);
-        assert!(mbox.deliver_sealed(queue, &good_cap, b"ct-3".to_vec()).is_err());
+        assert!(mbox
+            .deliver_sealed(queue, &good_cap, b"ct-3".to_vec())
+            .is_err());
 
         // 5. StrangerRequestBox enforces isolated quota
-        assert!(mbox.deliver_stranger_request(queue, b"hi-1".to_vec()).is_ok());
-        assert!(mbox.deliver_stranger_request(queue, b"hi-2".to_vec()).is_ok());
-        assert!(mbox.deliver_stranger_request(queue, b"hi-3".to_vec()).is_err());
+        assert!(mbox
+            .deliver_stranger_request(queue, b"hi-1".to_vec())
+            .is_ok());
+        assert!(mbox
+            .deliver_stranger_request(queue, b"hi-2".to_vec())
+            .is_ok());
+        assert!(mbox
+            .deliver_stranger_request(queue, b"hi-3".to_vec())
+            .is_err());
     }
 
     #[test]
     fn zero_retention_email_otp_and_opaque_device_revocation() {
-        // 1. Zero-retention OTP verifies once and self-destructs immediately
         let otp_res = EphemeralEmailOtpStore::new();
         assert!(otp_res.is_ok());
         let Ok(mut otp) = otp_res else { return };
         otp.issue_otp("Alice@Example.com", "849201", 10_000);
-        assert!(otp.verify_and_destroy("alice@example.com", "000000", 11_000).is_err());
-        let ticket = otp.verify_and_destroy("alice@example.com", "849201", 11_000).ok();
+        assert!(otp
+            .verify_and_destroy("alice@example.com", "000000", 11_000)
+            .is_err());
+        let ticket = otp
+            .verify_and_destroy("alice@example.com", "849201", 11_000)
+            .ok();
         assert!(ticket.is_some());
-        // Replay MUST fail because entry was immediately destroyed
-        assert!(otp.verify_and_destroy("alice@example.com", "849201", 11_001).is_err());
+        assert!(otp
+            .verify_and_destroy("alice@example.com", "849201", 11_001)
+            .is_err());
         if let Some(t) = ticket {
             assert!(otp.consume_ticket(&t).is_ok());
             assert!(otp.consume_ticket(&t).is_err());
         }
 
-        // 2. OPAQUE registration + login + root-signed device registration & revocation
         let suite = ResolvedSuite::from_preset(CryptoPreset::EchoBalanced).ok();
         assert!(suite.is_some());
         let Some(suite) = suite else { return };
@@ -133,7 +305,9 @@ mod tests {
 
         let start = opaque_client_start("alice@node.echo").ok();
         assert!(start.is_some());
-        let Some((c_state, start_msg)) = start else { return };
+        let Some((c_state, start_msg)) = start else {
+            return;
+        };
         let chal = dir.login_challenge(&start_msg).ok();
         assert!(chal.is_some());
         let Some(chal) = chal else { return };
@@ -146,7 +320,6 @@ mod tests {
             assert_eq!(c_sk.as_bytes(), s_sk.as_bytes());
         }
 
-        // Device cert & revocation
         let bundle = generate_prekey_bundle(suite).ok().map(|(b, _)| b);
         assert!(bundle.is_some());
         let Some(bundle) = bundle else { return };
@@ -173,8 +346,9 @@ mod tests {
         .ok();
         assert!(rev_sig.is_some());
         if let Some(sig) = rev_sig {
-            assert!(dir.revoke_device("alice@node.echo", "dev-phone", &sig).is_ok());
-            // Re-registering revoked device MUST fail
+            assert!(dir
+                .revoke_device("alice@node.echo", "dev-phone", &sig)
+                .is_ok());
             assert!(dir
                 .register_device("alice@node.echo", "dev-phone", bundle, &sig)
                 .is_err());
@@ -186,7 +360,9 @@ mod tests {
         let mut relay = PublicRendezvousRelay::default();
         let pair = [0x33u8; 32];
         assert!(relay.post_coordinate(pair, vec![0u8; 4096]).is_err());
-        assert!(relay.post_coordinate(pair, b"enc-coord-1".to_vec()).is_ok());
+        assert!(relay
+            .post_coordinate(pair, b"enc-coord-1".to_vec())
+            .is_ok());
         assert_eq!(relay.take_coordinates(&pair).len(), 1);
         assert!(relay.take_coordinates(&pair).is_empty());
     }
@@ -198,14 +374,20 @@ mod tests {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         use tokio::net::TcpStream;
 
-        use crate::server::{bind_node_server, NodeRpcRequest, NodeRpcResponse};
+        use echo_server::server::{bind_node_server, NodeRpcRequest, NodeRpcResponse};
 
-        let bind_res = bind_node_server("127.0.0.1:0".parse().ok().unwrap_or_else(|| {
-            std::net::SocketAddr::from(([127, 0, 0, 1], 0))
-        }), false)
+        let bind_res = bind_node_server(
+            "127.0.0.1:0"
+                .parse()
+                .ok()
+                .unwrap_or_else(|| std::net::SocketAddr::from(([127, 0, 0, 1], 0))),
+            false,
+        )
         .await;
         assert!(bind_res.is_ok());
-        let Ok((addr, handle)) = bind_res else { return };
+        let Ok((addr, handle)) = bind_res else {
+            return;
+        };
 
         let stream_res = TcpStream::connect(addr).await;
         assert!(stream_res.is_ok());
@@ -236,13 +418,11 @@ mod tests {
             serde_json::from_slice(&frame.payload).ok()
         }
 
-        // 1. Live Ping/Pong over real TCP + EchoFrameV2
         assert_eq!(
             rpc(&mut stream, &NodeRpcRequest::Ping { ts_ms: 12345 }).await,
             Some(NodeRpcResponse::Pong { ts_ms: 12345 })
         );
 
-        // 2. Live Sealed-Sender mailbox authorize -> deliver -> idempotent retry -> fetch -> batch_ack
         let q = b"live-queue-1".to_vec();
         let cap = [0x77u8; 32];
         assert_eq!(
@@ -268,7 +448,6 @@ mod tests {
             .await,
             Some(NodeRpcResponse::Delivered { mailbox_seq: 1 })
         );
-        // Retry same ciphertext -> idempotent seq 1
         assert_eq!(
             rpc(
                 &mut stream,
@@ -306,7 +485,6 @@ mod tests {
             Some(NodeRpcResponse::Acked { purged: 1 })
         );
 
-        // 3. Live --public-rendezvous coordinate exchange
         let pair = [0x99u8; 32];
         assert_eq!(
             rpc(

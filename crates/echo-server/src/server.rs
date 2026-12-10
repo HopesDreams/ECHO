@@ -1,5 +1,6 @@
-//! Real async `EchoFrameV2` network listener serving Sealed-Sender offline mailbox
-//! and `--public-rendezvous` stateless hole-punching over `tokio::net::TcpListener`.
+//! Real async `EchoFrameV2` network listener serving persisted accounts, OPAQUE records,
+//! componentized PreKeys, device revocations, Sealed-Sender offline mailbox, and
+//! `--public-rendezvous` stateless hole-punching over `tokio::net::TcpListener`.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -15,8 +16,20 @@ use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
 
 use crate::auth::ServerError;
-use crate::mailbox::OfflineMailbox;
 use crate::rendezvous::PublicRendezvousRelay;
+use crate::store::memory_hot::MemoryHotStore;
+use crate::store::sqlite::SqliteStore;
+use crate::store::{
+    current_unix_ms, encode_hex, AccountBootstrapRequest, AccountRecord, DeviceRecord,
+    DeviceRevocationRecord, HotStore, OpaqueRecordRow, PreKeyRecord, ServerStore,
+    SessionTokenRecord,
+};
+
+/// Default offline mailbox envelope TTL (30 days in milliseconds).
+const DEFAULT_MAILBOX_TTL_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+
+/// Session token cache TTL in `HotStore` (`PLAN.md` §6.5: 10 minutes).
+const SESSION_CACHE_TTL_SECS: u64 = 600;
 
 /// Wire RPC request carried inside `EchoFrameV2::payload`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -68,6 +81,39 @@ pub enum NodeRpcRequest {
         /// Ephemeral rendezvous pair token.
         pair_token: [u8; 32],
     },
+    /// v2.1: Atomically bootstrap an account, OPAQUE record, initial device, PreKeys, and optional backup.
+    AccountBootstrap {
+        /// Atomic registration payload.
+        req: Box<AccountBootstrapRequest>,
+        /// Optional initial hashed session token (`BLAKE3(raw_token)`).
+        initial_session_token_hash: Option<[u8; 32]>,
+        /// Optional expiration timestamp in Unix ms for the initial session token.
+        session_expires_at: Option<u64>,
+    },
+    /// v2.1: Fetch persisted account identity, OPAQUE verifier, and active devices.
+    FetchAccount {
+        /// Global federated UID (`uid@node_host`).
+        uid: String,
+    },
+    /// v2.1: Atomically fetch/pop componentized PreKeys for a device by algorithm ID list.
+    FetchComponentPreKeys {
+        /// Target device ID.
+        device_id: String,
+        /// Multi-select algorithm IDs to fetch.
+        alg_ids: Vec<u32>,
+    },
+    /// v2.1: Atomically revoke a device in cold storage, invalidate caches, and broadcast Pub/Sub.
+    RevokeDevice {
+        /// Root-signed revocation record.
+        revocation: DeviceRevocationRecord,
+    },
+    /// v2.1: Verify a hashed session token via `HotStore` cache-aside with cold `ServerStore` fallback.
+    VerifySessionToken {
+        /// 32-byte `BLAKE3` hash of the presented session token.
+        token_hash: [u8; 32],
+        /// Current verification timestamp in Unix milliseconds.
+        now_ms: u64,
+    },
 }
 
 /// Wire RPC response carried inside `EchoFrameV2::payload`.
@@ -100,6 +146,37 @@ pub enum NodeRpcResponse {
         /// Encrypted coordinate packets.
         coords: Vec<Vec<u8>>,
     },
+    /// v2.1: Account bootstrap completed in a single cold-store transaction.
+    AccountBootstrapped {
+        /// Registered account UID.
+        uid: String,
+    },
+    /// v2.1: Persisted account, OPAQUE record, and active devices snapshot.
+    AccountInfo {
+        /// Account record if registered.
+        account: Option<AccountRecord>,
+        /// OPAQUE verifier record if registered.
+        opaque_record: Option<OpaqueRecordRow>,
+        /// Active (non-revoked) devices for the account.
+        devices: Vec<DeviceRecord>,
+    },
+    /// v2.1: Componentized PreKeys assembled for the requested `alg_ids`.
+    ComponentPreKeys {
+        /// Popped one-time or fallback reusable PreKeys.
+        prekeys: Vec<PreKeyRecord>,
+    },
+    /// v2.1: Device revoked atomically and broadcast via `chan:revocation`.
+    DeviceRevoked {
+        /// Revoked device ID.
+        device_id: String,
+    },
+    /// v2.1: Session token verification result.
+    SessionValid {
+        /// Whether the session token is valid, unexpired, and belongs to a non-revoked device.
+        valid: bool,
+        /// Owning device ID if valid.
+        device_id: Option<String>,
+    },
     /// Error response.
     Error {
         /// Human-readable error detail.
@@ -107,32 +184,55 @@ pub enum NodeRpcResponse {
     },
 }
 
-/// Shared runtime state for `echo-server`.
+/// Shared runtime state for `echo-server` wiring cold [`ServerStore`] and hot [`HotStore`].
 #[derive(Debug)]
 pub struct NodeServerState {
     /// Whether running in stateless `--public-rendezvous` mode only.
     pub public_rendezvous_only: bool,
-    /// Sealed-Sender offline mailbox.
-    pub mailbox: Mutex<OfflineMailbox>,
+    /// Cold persistent store (`SQLite` or `MariaDB`).
+    pub store: Arc<dyn ServerStore>,
+    /// Hot TTL / rate-limit / revocation Pub/Sub store (`MemoryHotStore` or `RedisHotStore`).
+    pub hot: Arc<dyn HotStore>,
     /// Stateless hole-punching coordinate relay.
     pub rendezvous: Mutex<PublicRendezvousRelay>,
 }
 
 impl NodeServerState {
-    /// Creates a new shared server state.
-    pub fn new(public_rendezvous_only: bool) -> Arc<Self> {
+    /// Creates a new shared server state backed by an in-memory SQLite store and in-memory `HotStore`.
+    pub fn new(public_rendezvous_only: bool) -> Result<Arc<Self>, ServerError> {
+        let store: Arc<dyn ServerStore> = Arc::new(SqliteStore::open_in_memory()?);
+        let hot: Arc<dyn HotStore> = Arc::new(MemoryHotStore::new());
+        Ok(Self::with_stores(public_rendezvous_only, store, hot))
+    }
+
+    /// Creates a new shared server state with explicit cold [`ServerStore`] and hot [`HotStore`].
+    pub fn with_stores(
+        public_rendezvous_only: bool,
+        store: Arc<dyn ServerStore>,
+        hot: Arc<dyn HotStore>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             public_rendezvous_only,
-            mailbox: Mutex::new(OfflineMailbox::new(32)),
+            store,
+            hot,
             rendezvous: Mutex::new(PublicRendezvousRelay::default()),
         })
     }
 }
 
-/// Binds a real async `TcpListener` on `addr` and serves `EchoFrameV2` RPC streams.
+/// Binds a real async `TcpListener` on `addr` using default in-memory persistence.
 pub async fn bind_node_server(
     addr: SocketAddr,
     public_rendezvous_only: bool,
+) -> Result<(SocketAddr, tokio::task::JoinHandle<()>), ServerError> {
+    let state = NodeServerState::new(public_rendezvous_only)?;
+    bind_node_server_with_state(addr, state).await
+}
+
+/// Binds a real async `TcpListener` on `addr` using an explicitly configured [`NodeServerState`].
+pub async fn bind_node_server_with_state(
+    addr: SocketAddr,
+    state: Arc<NodeServerState>,
 ) -> Result<(SocketAddr, tokio::task::JoinHandle<()>), ServerError> {
     let listener = TcpListener::bind(addr)
         .await
@@ -140,9 +240,12 @@ pub async fn bind_node_server(
     let local_addr = listener
         .local_addr()
         .map_err(|e| ServerError::InvalidRequest(format!("local_addr failed: {e}")))?;
-    let state = NodeServerState::new(public_rendezvous_only);
 
-    info!("echo-server listening on {local_addr} (public_rendezvous_only={public_rendezvous_only})");
+    info!(
+        "echo-server listening on {local_addr} (public_rendezvous_only={}, store={})",
+        state.public_rendezvous_only,
+        state.store.backend_name()
+    );
 
     let handle = tokio::spawn(async move {
         loop {
@@ -216,7 +319,8 @@ async fn handle_connection(
     }
 }
 
-async fn dispatch_rpc(req: NodeRpcRequest, state: &NodeServerState) -> NodeRpcResponse {
+/// Dispatches a single [`NodeRpcRequest`] against the configured [`NodeServerState`].
+pub async fn dispatch_rpc(req: NodeRpcRequest, state: &NodeServerState) -> NodeRpcResponse {
     match req {
         NodeRpcRequest::Ping { ts_ms } => NodeRpcResponse::Pong { ts_ms },
         NodeRpcRequest::RendezvousPost {
@@ -247,18 +351,24 @@ async fn dispatch_rpc(req: NodeRpcRequest, state: &NodeServerState) -> NodeRpcRe
                 NodeRpcRequest::MailboxAuthorize {
                     queue_id,
                     capability_token,
-                } => {
-                    let mut m = state.mailbox.lock().await;
-                    m.authorize_capability(&queue_id, capability_token);
-                    NodeRpcResponse::Ok
-                }
+                } => match state.store.mailbox_authorize_cap(&queue_id, "", capability_token) {
+                    Ok(()) => NodeRpcResponse::Ok,
+                    Err(e) => NodeRpcResponse::Error {
+                        message: e.to_string(),
+                    },
+                },
                 NodeRpcRequest::MailboxDeliver {
                     queue_id,
                     capability_token,
                     outer_ciphertext,
                 } => {
-                    let mut m = state.mailbox.lock().await;
-                    match m.deliver_sealed(&queue_id, &capability_token, outer_ciphertext) {
+                    let expire_at = current_unix_ms().saturating_add(DEFAULT_MAILBOX_TTL_MS);
+                    match state.store.mailbox_deliver_idempotent(
+                        &queue_id,
+                        &capability_token,
+                        outer_ciphertext,
+                        expire_at,
+                    ) {
                         Ok(mailbox_seq) => NodeRpcResponse::Delivered { mailbox_seq },
                         Err(e) => NodeRpcResponse::Error {
                             message: e.to_string(),
@@ -268,27 +378,178 @@ async fn dispatch_rpc(req: NodeRpcRequest, state: &NodeServerState) -> NodeRpcRe
                 NodeRpcRequest::MailboxFetch {
                     queue_id,
                     after_seq,
-                } => {
-                    let m = state.mailbox.lock().await;
-                    let items = m
-                        .fetch_since(&queue_id, after_seq)
-                        .into_iter()
-                        .map(|e| (e.mailbox_seq, e.outer_ciphertext))
-                        .collect();
-                    NodeRpcResponse::Envelopes { items }
-                }
+                } => match state.store.mailbox_fetch_since(&queue_id, after_seq) {
+                    Ok(envs) => NodeRpcResponse::Envelopes {
+                        items: envs
+                            .into_iter()
+                            .map(|e| (e.mailbox_seq, e.outer_ciphertext))
+                            .collect(),
+                    },
+                    Err(e) => NodeRpcResponse::Error {
+                        message: e.to_string(),
+                    },
+                },
                 NodeRpcRequest::MailboxBatchAck {
                     queue_id,
                     up_to_seq,
+                } => match state.store.mailbox_batch_ack(&queue_id, up_to_seq) {
+                    Ok(purged) => NodeRpcResponse::Acked { purged },
+                    Err(e) => NodeRpcResponse::Error {
+                        message: e.to_string(),
+                    },
+                },
+                NodeRpcRequest::AccountBootstrap {
+                    req,
+                    initial_session_token_hash,
+                    session_expires_at,
                 } => {
-                    let mut m = state.mailbox.lock().await;
-                    let purged = m.batch_ack(&queue_id, up_to_seq);
-                    NodeRpcResponse::Acked { purged }
+                    let uid = req.account.uid.clone();
+                    let device_id = req.initial_device.device_id.clone();
+                    let created_at = req.account.created_at;
+                    if let Err(e) = state.store.register_account_bootstrap(*req) {
+                        return NodeRpcResponse::Error {
+                            message: e.to_string(),
+                        };
+                    }
+                    if let Some(token_hash) = initial_session_token_hash {
+                        let expires_at = session_expires_at
+                            .unwrap_or_else(|| created_at.saturating_add(DEFAULT_MAILBOX_TTL_MS));
+                        if let Err(e) = state.store.store_session_token_hash(SessionTokenRecord {
+                            token_hash,
+                            device_id,
+                            expires_at,
+                        }) {
+                            return NodeRpcResponse::Error {
+                                message: e.to_string(),
+                            };
+                        }
+                    }
+                    let _ = state
+                        .store
+                        .append_audit_event(&uid, "account_registered", None, created_at);
+                    NodeRpcResponse::AccountBootstrapped { uid }
+                }
+                NodeRpcRequest::FetchAccount { uid } => {
+                    let account = match state.store.get_account(&uid) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            return NodeRpcResponse::Error {
+                                message: e.to_string(),
+                            };
+                        }
+                    };
+                    let opaque_record = match state.store.get_opaque_record(&uid) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            return NodeRpcResponse::Error {
+                                message: e.to_string(),
+                            };
+                        }
+                    };
+                    let devices = match state.store.list_devices(&uid) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            return NodeRpcResponse::Error {
+                                message: e.to_string(),
+                            };
+                        }
+                    };
+                    NodeRpcResponse::AccountInfo {
+                        account,
+                        opaque_record,
+                        devices,
+                    }
+                }
+                NodeRpcRequest::FetchComponentPreKeys { device_id, alg_ids } => {
+                    match state.store.fetch_component_prekeys(&device_id, &alg_ids) {
+                        Ok(prekeys) => NodeRpcResponse::ComponentPreKeys { prekeys },
+                        Err(e) => NodeRpcResponse::Error {
+                            message: e.to_string(),
+                        },
+                    }
+                }
+                NodeRpcRequest::RevokeDevice { revocation } => {
+                    let device_id = revocation.device_id.clone();
+                    let uid = revocation.uid.clone();
+                    let revoked_at = revocation.revoked_at;
+
+                    // 1. Commit cold DB revocation first (PLAN.md §6.6 write-first-then-invalidate).
+                    if let Err(e) = state.store.revoke_device(revocation) {
+                        return NodeRpcResponse::Error {
+                            message: e.to_string(),
+                        };
+                    }
+                    let _ = state
+                        .store
+                        .append_audit_event(&uid, "device_revoked", None, revoked_at);
+
+                    // 2. Best-effort cache invalidation + Pub/Sub revocation broadcast.
+                    let _ = state.hot.delete_cache_prefix("sess:");
+                    let _ = state.hot.delete_cache(&format!("presence:{device_id}"));
+                    let _ = state.hot.publish_revocation(&device_id);
+
+                    NodeRpcResponse::DeviceRevoked { device_id }
+                }
+                NodeRpcRequest::VerifySessionToken { token_hash, now_ms } => {
+                    verify_session_token_cache_aside(state, &token_hash, now_ms)
                 }
                 NodeRpcRequest::Ping { .. }
                 | NodeRpcRequest::RendezvousPost { .. }
                 | NodeRpcRequest::RendezvousTake { .. } => NodeRpcResponse::Ok,
             }
         }
+    }
+}
+
+/// Cache-aside session verification (`PLAN.md` §6.6) with graceful degradation
+/// to cold `ServerStore` whenever `HotStore` (e.g. Redis cache) is unavailable.
+fn verify_session_token_cache_aside(
+    state: &NodeServerState,
+    token_hash: &[u8; 32],
+    now_ms: u64,
+) -> NodeRpcResponse {
+    let cache_key = format!("sess:{}", encode_hex(token_hash));
+
+    // 1. Probe HotStore cache first; ignore transient cache outage and degrade to cold DB.
+    if let Ok(Some(cached_bytes)) = state.hot.get_cache(&cache_key) {
+        if let Ok(cached) = serde_json::from_slice::<SessionTokenRecord>(&cached_bytes) {
+            let revoked = state
+                .store
+                .is_device_revoked(&cached.device_id)
+                .unwrap_or(true);
+            if revoked || cached.expires_at <= now_ms {
+                let _ = state.hot.delete_cache(&cache_key);
+                return NodeRpcResponse::SessionValid {
+                    valid: false,
+                    device_id: None,
+                };
+            }
+            return NodeRpcResponse::SessionValid {
+                valid: true,
+                device_id: Some(cached.device_id),
+            };
+        }
+    }
+
+    // 2. Cache miss or HotStore outage -> authoritative cold ServerStore lookup (constant-time).
+    match state.store.verify_session_token_hash(token_hash, now_ms) {
+        Ok(Some(rec)) => {
+            if let Ok(encoded) = serde_json::to_vec(&rec) {
+                let _ = state
+                    .hot
+                    .set_cache(&cache_key, encoded, SESSION_CACHE_TTL_SECS);
+            }
+            NodeRpcResponse::SessionValid {
+                valid: true,
+                device_id: Some(rec.device_id),
+            }
+        }
+        Ok(None) => NodeRpcResponse::SessionValid {
+            valid: false,
+            device_id: None,
+        },
+        Err(e) => NodeRpcResponse::Error {
+            message: e.to_string(),
+        },
     }
 }

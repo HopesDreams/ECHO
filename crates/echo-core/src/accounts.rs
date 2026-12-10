@@ -279,6 +279,16 @@ impl MultiAccountManager {
         self.active_account_id.as_deref()
     }
 
+    /// Lists all loaded account IDs.
+    pub fn list_accounts(&self) -> Vec<&str> {
+        self.accounts.keys().map(String::as_str).collect()
+    }
+
+    /// Borrows an account session immutably.
+    pub fn get(&self, account_id: &str) -> Option<&AccountSession> {
+        self.accounts.get(account_id)
+    }
+
     /// Borrows an account session mutably.
     pub fn get_mut(&mut self, account_id: &str) -> Option<&mut AccountSession> {
         self.accounts.get_mut(account_id)

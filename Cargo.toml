@@ -9,12 +9,12 @@ members = [
     "crates/echo-av",
     "crates/echo-wasm-host",
     "crates/echo-core",
+    "crates/echo-bridge",
     "crates/echo-server",
-    "apps/echo-client/src-tauri",
 ]
 
 [workspace.package]
-version = "2.0.0-alpha.1"
+version = "2.1.0-alpha.1"
 edition = "2021"
 rust-version = "1.82"
 license = "GPL-3.0-or-later"

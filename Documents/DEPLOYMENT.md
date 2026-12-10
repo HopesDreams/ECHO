@@ -171,24 +171,26 @@ flowchart LR
     D --> E["5. 签名与打包<br/>AppImage / deb / MSIX / APK / AAB"]
 ```
 
-### 2.2 纯 UI 开发（无需编译 Rust）
+### 2.2 Linux 一键构建（推荐）
+
+仓库已内置生产构建脚本 [scripts/build_linux.sh](../scripts/build_linux.sh)，会自动完成 6 个 Rust 动态库编译、`libecho_storage.so` 零 `sqlite3_*` 符号校验、Flutter Linux Runner 补全、`flutter analyze`、`flutter test` 与 Release 打包：
 
 ```bash
-cd apps/echo_flutter
-flutter pub get
-flutter run -d linux --dart-define=ECHO_API=mock
+./scripts/build_linux.sh
+./apps/echo_flutter/build/linux/x64/release/bundle/echo_flutter
 ```
 
-### 2.3 Linux
+### 2.3 Linux 手动构建
 
 ```bash
 cargo build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib
 nm -D target/release/libecho_storage.so | grep sqlite3_ || echo "OK: ZERO sqlite3_ symbols"
 
 cd apps/echo_flutter
+flutter pub get
 flutter build linux --release
-# 构建脚本 (scripts/bundle_linux.sh) 会将 target/release/libecho_*.so 与 libs.manifest
-# 复制到 build/linux/x64/release/bundle/lib/
+cp ../../target/release/libecho_{bridge,crypto,storage,net,av,wasm_runtime}.so \
+   build/linux/x64/release/bundle/lib/
 ```
 
 ### 2.4 Windows
