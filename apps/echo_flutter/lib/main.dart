@@ -11,12 +11,6 @@ import 'presentation/pages/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Preload HyperOS 4 Liquid Glass fragment shaders so first paint has zero hitch.
-  try {
-    await MiuixGlassRendering.load();
-  } on Object {
-    // Gracefully fall back if GPU shaders are unavailable in headless software rendering.
-  }
   final prefsStore = UiPrefsStore();
   final loadedPrefs = await prefsStore.load();
   final langStore = LangPackStore();

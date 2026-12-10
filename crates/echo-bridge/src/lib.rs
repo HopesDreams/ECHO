@@ -11,6 +11,7 @@
 pub mod api;
 pub mod ffi;
 pub mod loopback_media;
+pub mod node_client;
 pub mod production;
 
 pub use api::{BridgeError, EchoBridgeRuntime};

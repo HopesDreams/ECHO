@@ -960,6 +960,19 @@ pub struct ComponentKemKeypair {
     secret: LockedSecretBuf,
 }
 
+impl ComponentKemKeypair {
+    pub(crate) fn secret_bytes(&self) -> &[u8] {
+        self.secret.as_slice()
+    }
+
+    pub(crate) fn from_raw(public: ComponentKemPublicKey, secret: Vec<u8>) -> Self {
+        Self {
+            public,
+            secret: LockedSecretBuf::new(secret),
+        }
+    }
+}
+
 impl fmt::Debug for ComponentKemKeypair {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ComponentKemKeypair")
@@ -1294,6 +1307,19 @@ pub struct ComponentSigKeypair {
     /// Public verification key.
     pub public: ComponentSigPublicKey,
     secret: LockedSecretBuf,
+}
+
+impl ComponentSigKeypair {
+    pub(crate) fn secret_bytes(&self) -> &[u8] {
+        self.secret.as_slice()
+    }
+
+    pub(crate) fn from_raw(public: ComponentSigPublicKey, secret: Vec<u8>) -> Self {
+        Self {
+            public,
+            secret: LockedSecretBuf::new(secret),
+        }
+    }
 }
 
 impl fmt::Debug for ComponentSigKeypair {

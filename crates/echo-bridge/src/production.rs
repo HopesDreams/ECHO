@@ -19,7 +19,9 @@ use echo_crypto::aead::{aead_open, aead_seal};
 use echo_crypto::enclave::{csprng_fill, harden_process_memory, SecretBytes32};
 use echo_crypto::keypool::ComponentKeyPool;
 use echo_crypto::multi_select::{
-    cascaded_aead_open, cascaded_aead_seal, kdf_chain_derive_32, MultiSelectPolicy, PolicyTemplate,
+    cascaded_aead_open, cascaded_aead_seal, kdf_chain_derive_32, multi_kem_encaps,
+    multi_sig_verify, ComponentKemCiphertext, ComponentKemPublicKey, ComponentSigPublicKey,
+    KemAlg, MultiSelectPolicy, PolicyTemplate,
 };
 use echo_crypto::opaque::{
     opaque_client_finish, opaque_client_start, opaque_register, opaque_server_challenge,
@@ -35,12 +37,19 @@ use echo_net::route::{
     AdaptiveRouter, KeyedBlake3Verifier, LinkBadge, NetEnvProbe, RouteSecurityGuard,
     TopologyPolicy, TrustDomain,
 };
+use echo_proto::models::{AlgSignatureEntry, MultiSignature};
 use echo_storage::{EncryptedChunkStore, SqlCipherVault, StoredMessage};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::api::{parse_policy_dto, validate_theme_json, BridgeError, BridgeMultiSelectPolicy};
+use crate::node_client::{
+    delivery_capability_token, mailbox_queue_id, normalize_node_endpoint, split_federated_id,
+    NodeRpcClient, WireAccountBootstrapRequest, WireAccountRecord, WireAccountStatus,
+    WireDeviceRecord, WireNodeRpcRequest, WireNodeRpcResponse, WireOpaqueRecordRow,
+    WirePreKeyRecord, WireRootKeyBackupRow,
+};
 
 // Hardened Argon2id parameters balanced for responsive interactive desktop/mobile login
 const ARGON2_M_KIB: u32 = 16_384;
@@ -122,7 +131,7 @@ pub enum BridgeRequest {
         /// Search query text.
         query: String,
     },
-    /// Encrypts and persists a new text message under the conversation's multi-select policy.
+    /// Encrypts and delivers a new text message to the peer's node (or local Saved Messages).
     SendText {
         /// Owning account ID.
         account_id: String,
@@ -130,6 +139,12 @@ pub enum BridgeRequest {
         conversation_id: String,
         /// Plaintext UTF-8 body.
         text: String,
+    },
+    /// Polls the account's home `echo-server` mailbox, decrypts sealed E2EE envelopes,
+    /// verifies `m-of-m` signatures, persists to SQLCipher, and acknowledges on the server.
+    SyncMessages {
+        /// Owning account ID.
+        account_id: String,
     },
     /// Updates a conversation's four-dimensional multi-select crypto policy.
     UpdateConversationPolicy {
@@ -312,6 +327,18 @@ struct PersistedAccountMeta {
     sealed_vault_key: Vec<u8>,
     /// `vault_key` sealed with password + 24-word BIP-39 mnemonic.
     recovery_backup: EncryptedVaultBackup,
+    /// `ComponentKeyPool` sealed with `vault_key` (zero plaintext secret keys on disk).
+    #[serde(default)]
+    sealed_keypool: Vec<u8>,
+    /// Account root public identity bytes published to home node `accounts.root_pubkey`.
+    #[serde(default)]
+    root_pubkey: Vec<u8>,
+    /// Last processed monotonic `mailbox_seq` on home `echo-server`.
+    #[serde(default)]
+    last_mailbox_seq: u64,
+    /// Whether this account has completed `AccountBootstrap` + `MailboxAuthorize` on its node.
+    #[serde(default)]
+    node_bootstrapped: bool,
     conversations: Vec<PersistedConversationMeta>,
     devices: Vec<DeviceViewDto>,
 }
@@ -319,6 +346,8 @@ struct PersistedAccountMeta {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct PersistedConversationMeta {
     id: String,
+    #[serde(default)]
+    peer_id: String,
     title: String,
     folder: String,
     is_group: bool,
@@ -327,11 +356,242 @@ struct PersistedConversationMeta {
     crypto_policy: BridgeMultiSelectPolicy,
 }
 
+/// Wire E2EE sealed envelope delivered via `echo-server` `MailboxDeliver`.
+/// Encoded in compact binary (`ECE1`) to avoid JSON byte-array bloat for PQC keys/ciphertexts.
+/// The server sees ONLY this opaque ciphertext structure (zero plaintext, zero sender UID).
+#[derive(Debug, Clone)]
+struct WireSealedEnvelope {
+    policy: BridgeMultiSelectPolicy,
+    kem_ciphertexts: Vec<ComponentKemCiphertext>,
+    aad_nonce: [u8; 16],
+    aead_ciphertext: Vec<u8>,
+}
+
+impl WireSealedEnvelope {
+    const MAGIC: &'static [u8; 4] = b"ECE1";
+
+    fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(2048 + self.aead_ciphertext.len());
+        out.extend_from_slice(Self::MAGIC);
+        write_u32_vec(&mut out, &self.policy.kem_algs);
+        write_u32_vec(&mut out, &self.policy.sig_algs);
+        write_u32_vec(&mut out, &self.policy.aead_algs);
+        write_u32_vec(&mut out, &self.policy.kdf_algs);
+        out.push(self.kem_ciphertexts.len() as u8);
+        for ct in &self.kem_ciphertexts {
+            out.extend_from_slice(&ct.alg.id().to_be_bytes());
+            write_bytes(&mut out, &ct.ct);
+        }
+        out.extend_from_slice(&self.aad_nonce);
+        write_bytes(&mut out, &self.aead_ciphertext);
+        out
+    }
+
+    fn decode(mut input: &[u8]) -> Result<Self, BridgeError> {
+        if input.len() < 4 || &input[..4] != Self::MAGIC {
+            return Err(BridgeError::InvalidArg("invalid sealed envelope magic".into()));
+        }
+        input = &input[4..];
+        let kem_algs = read_u32_vec(&mut input)?;
+        let sig_algs = read_u32_vec(&mut input)?;
+        let aead_algs = read_u32_vec(&mut input)?;
+        let kdf_algs = read_u32_vec(&mut input)?;
+        let ct_count = read_u8(&mut input)? as usize;
+        if ct_count > 8 {
+            return Err(BridgeError::InvalidArg("too many KEM ciphertexts".into()));
+        }
+        let mut kem_ciphertexts = Vec::with_capacity(ct_count);
+        for _ in 0..ct_count {
+            let alg_id = read_u32(&mut input)?;
+            let alg = KemAlg::from_id(alg_id)
+                .ok_or_else(|| BridgeError::InvalidArg(format!("unknown KEM alg {alg_id}")))?;
+            let ct = read_bytes(&mut input)?;
+            kem_ciphertexts.push(ComponentKemCiphertext { alg, ct });
+        }
+        if input.len() < 16 {
+            return Err(BridgeError::InvalidArg("truncated aad_nonce".into()));
+        }
+        let mut aad_nonce = [0u8; 16];
+        aad_nonce.copy_from_slice(&input[..16]);
+        input = &input[16..];
+        let aead_ciphertext = read_bytes(&mut input)?;
+        Ok(Self {
+            policy: BridgeMultiSelectPolicy {
+                kem_algs,
+                sig_algs,
+                aead_algs,
+                kdf_algs,
+            },
+            kem_ciphertexts,
+            aad_nonce,
+            aead_ciphertext,
+        })
+    }
+}
+
+/// Inner decrypted payload authenticated by `m-of-m` `MultiSignature` (compact binary `ECI1`).
+#[derive(Debug, Clone)]
+struct InnerMessagePayload {
+    msg_id: String,
+    sender_uid: String,
+    sender_name: String,
+    recipient_uid: String,
+    is_group: bool,
+    sent_at_ms: i64,
+    body: String,
+    sender_sig_pks: Vec<ComponentSigPublicKey>,
+    sig_policy_hash: Vec<u8>,
+    signatures: Vec<(u32, Vec<u8>)>,
+}
+
+impl InnerMessagePayload {
+    const MAGIC: &'static [u8; 4] = b"ECI1";
+
+    fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(4096 + self.body.len());
+        out.extend_from_slice(Self::MAGIC);
+        write_str(&mut out, &self.msg_id);
+        write_str(&mut out, &self.sender_uid);
+        write_str(&mut out, &self.sender_name);
+        write_str(&mut out, &self.recipient_uid);
+        out.push(u8::from(self.is_group));
+        out.extend_from_slice(&self.sent_at_ms.to_be_bytes());
+        write_str(&mut out, &self.body);
+        out.push(self.sender_sig_pks.len() as u8);
+        for pk in &self.sender_sig_pks {
+            out.extend_from_slice(&pk.alg.id().to_be_bytes());
+            write_bytes(&mut out, &pk.pk);
+        }
+        write_bytes(&mut out, &self.sig_policy_hash);
+        out.push(self.signatures.len() as u8);
+        for (alg_id, sig) in &self.signatures {
+            out.extend_from_slice(&alg_id.to_be_bytes());
+            write_bytes(&mut out, sig);
+        }
+        out
+    }
+
+    fn decode(mut input: &[u8]) -> Result<Self, BridgeError> {
+        if input.len() < 4 || &input[..4] != Self::MAGIC {
+            return Err(BridgeError::InvalidArg("invalid inner payload magic".into()));
+        }
+        input = &input[4..];
+        let msg_id = read_str(&mut input)?;
+        let sender_uid = read_str(&mut input)?;
+        let sender_name = read_str(&mut input)?;
+        let recipient_uid = read_str(&mut input)?;
+        let is_group = read_u8(&mut input)? != 0;
+        if input.len() < 8 {
+            return Err(BridgeError::InvalidArg("truncated sent_at_ms".into()));
+        }
+        let mut ts_bytes = [0u8; 8];
+        ts_bytes.copy_from_slice(&input[..8]);
+        input = &input[8..];
+        let sent_at_ms = i64::from_be_bytes(ts_bytes);
+        let body = read_str(&mut input)?;
+        let pk_count = read_u8(&mut input)? as usize;
+        if pk_count > 8 {
+            return Err(BridgeError::InvalidArg("too many sig public keys".into()));
+        }
+        let mut sender_sig_pks = Vec::with_capacity(pk_count);
+        for _ in 0..pk_count {
+            let alg_id = read_u32(&mut input)?;
+            let alg = echo_crypto::multi_select::SigAlg::from_id(alg_id)
+                .ok_or_else(|| BridgeError::InvalidArg(format!("unknown SIG alg {alg_id}")))?;
+            let pk = read_bytes(&mut input)?;
+            sender_sig_pks.push(ComponentSigPublicKey { alg, pk });
+        }
+        let sig_policy_hash = read_bytes(&mut input)?;
+        let sig_count = read_u8(&mut input)? as usize;
+        if sig_count > 8 {
+            return Err(BridgeError::InvalidArg("too many signatures".into()));
+        }
+        let mut signatures = Vec::with_capacity(sig_count);
+        for _ in 0..sig_count {
+            let alg_id = read_u32(&mut input)?;
+            let sig = read_bytes(&mut input)?;
+            signatures.push((alg_id, sig));
+        }
+        Ok(Self {
+            msg_id,
+            sender_uid,
+            sender_name,
+            recipient_uid,
+            is_group,
+            sent_at_ms,
+            body,
+            sender_sig_pks,
+            sig_policy_hash,
+            signatures,
+        })
+    }
+}
+
+fn write_u32_vec(out: &mut Vec<u8>, vals: &[u32]) {
+    out.push(vals.len() as u8);
+    for &v in vals {
+        out.extend_from_slice(&v.to_be_bytes());
+    }
+}
+
+fn read_u32_vec(input: &mut &[u8]) -> Result<Vec<u32>, BridgeError> {
+    let n = read_u8(input)? as usize;
+    if n > 8 {
+        return Err(BridgeError::InvalidArg("too many alg entries".into()));
+    }
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        out.push(read_u32(input)?);
+    }
+    Ok(out)
+}
+
+fn write_bytes(out: &mut Vec<u8>, data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(data);
+}
+
+fn write_str(out: &mut Vec<u8>, s: &str) {
+    write_bytes(out, s.as_bytes());
+}
+
+fn read_u8(input: &mut &[u8]) -> Result<u8, BridgeError> {
+    let Some((&b, rest)) = input.split_first() else {
+        return Err(BridgeError::InvalidArg("unexpected EOF reading u8".into()));
+    };
+    *input = rest;
+    Ok(b)
+}
+
+fn read_u32(input: &mut &[u8]) -> Result<u32, BridgeError> {
+    if input.len() < 4 {
+        return Err(BridgeError::InvalidArg("unexpected EOF reading u32".into()));
+    }
+    let mut b = [0u8; 4];
+    b.copy_from_slice(&input[..4]);
+    *input = &input[4..];
+    Ok(u32::from_be_bytes(b))
+}
+
+fn read_bytes(input: &mut &[u8]) -> Result<Vec<u8>, BridgeError> {
+    let len = read_u32(input)? as usize;
+    if len > input.len() {
+        return Err(BridgeError::InvalidArg("length-prefixed slice exceeds buffer".into()));
+    }
+    let out = input[..len].to_vec();
+    *input = &input[len..];
+    Ok(out)
+}
+
+fn read_str(input: &mut &[u8]) -> Result<String, BridgeError> {
+    let raw = read_bytes(input)?;
+    String::from_utf8(raw).map_err(|e| BridgeError::InvalidArg(format!("invalid UTF-8: {e}")))
+}
+
 struct UnlockedAccount {
     meta: PersistedAccountMeta,
     vault: SqlCipherVault,
     chunk_store: EncryptedChunkStore,
-    #[allow(dead_code)]
     keypool: ComponentKeyPool,
     vault_dir: PathBuf,
 }
@@ -502,6 +762,28 @@ impl ProductionEngine {
                 if peer_trimmed.is_empty() {
                     return Err(BridgeError::InvalidArg("对端账号或群标识不能为空".into()));
                 }
+                if !is_group {
+                    split_federated_id(peer_trimmed)?;
+                    // Reuse existing DM conversation if one already exists for this peer
+                    if let Some(existing) = acc
+                        .meta
+                        .conversations
+                        .iter()
+                        .find(|c| !c.is_group && c.peer_id == peer_trimmed)
+                    {
+                        return to_json(ConversationViewDto {
+                            id: existing.id.clone(),
+                            title: existing.title.clone(),
+                            folder: existing.folder.clone(),
+                            is_group: existing.is_group,
+                            last_preview: existing.last_preview.clone(),
+                            unread_count: 0,
+                            pinned: existing.pinned,
+                            route_status: route,
+                            crypto_policy: existing.crypto_policy.clone(),
+                        });
+                    }
+                }
                 let conv_id = format!(
                     "{}-{}",
                     if is_group { "grp" } else { "dm" },
@@ -515,6 +797,7 @@ impl ProductionEngine {
                 let default_policy = default_balanced_dto()?;
                 let meta = PersistedConversationMeta {
                     id: conv_id.clone(),
+                    peer_id: peer_trimmed.to_owned(),
                     title: display_title.clone(),
                     folder: if is_group { "群组" } else { "私聊" }.to_owned(),
                     is_group,
@@ -590,6 +873,10 @@ impl ProductionEngine {
             } => {
                 let msg = self.send_text(&account_id, &conversation_id, &text)?;
                 to_json(msg)
+            }
+            BridgeRequest::SyncMessages { account_id } => {
+                let new_messages = self.sync_messages(&account_id)?;
+                to_json(serde_json::json!({ "new_messages": new_messages }))
             }
             BridgeRequest::UpdateConversationPolicy {
                 account_id,
@@ -694,11 +981,7 @@ impl ProductionEngine {
                 "用户名不能为空，且不能包含 @ 或空格".into(),
             ));
         }
-        if host.is_empty() || !host.contains('.') {
-            return Err(BridgeError::InvalidArg(
-                "请输入合法的归属节点域名（例如 echo.example.org）".into(),
-            ));
-        }
+        let _normalized_endpoint = normalize_node_endpoint(host)?;
         if password.len() < 8 {
             return Err(BridgeError::InvalidArg("注册主密码长度至少 8 位".into()));
         }
@@ -746,7 +1029,7 @@ impl ProductionEngine {
             ARGON2_P_COST,
         )?;
 
-        // 4. Generate real modular ComponentKeyPool & open real encrypted SQLCipher vault
+        // 4. Generate real modular ComponentKeyPool & seal under vault_key
         let device_id = Uuid::now_v7().to_string();
         let default_policy = MultiSelectPolicy::from_template(PolicyTemplate::Balanced)?;
         let keypool = ComponentKeyPool::generate_full_for_build(
@@ -754,7 +1037,21 @@ impl ProductionEngine {
             default_policy.clone(),
             true,
         )?;
+        let sealed_keypool = keypool.seal_to_bytes(&SecretBytes32(*vault_key))?;
+        let root_pubkey = derive_root_pubkey(&keypool);
 
+        // 5. Bootstrap account, OPAQUE record, component PreKeys & mailbox on home echo-server
+        bootstrap_account_on_node(
+            host,
+            &account_id,
+            &device_id,
+            &root_pubkey,
+            &opaque_record,
+            &recovery_backup,
+            &keypool,
+        )?;
+
+        // 6. Persist encrypted SQLCipher vault & non-secret metadata only after node accepts
         fs::create_dir_all(&acc_dir)
             .map_err(|e| BridgeError::Io(format!("create account dir failed: {e}")))?;
         let vault = SqlCipherVault::open(acc_dir.join("vault.db"), &vault_key, 2)
@@ -763,7 +1060,7 @@ impl ProductionEngine {
             .map_err(|e| BridgeError::Io(e.to_string()))?;
 
         let saved_conv_id = format!("saved-{account_id}");
-        let fp = blake3::hash(device_id.as_bytes()).to_hex();
+        let fp = blake3::hash(&root_pubkey).to_hex();
         let meta = PersistedAccountMeta {
             account_id: account_id.clone(),
             display_name: user.to_owned(),
@@ -773,8 +1070,13 @@ impl ProductionEngine {
             vault_key_salt,
             sealed_vault_key,
             recovery_backup,
+            sealed_keypool,
+            root_pubkey,
+            last_mailbox_seq: 0,
+            node_bootstrapped: true,
             conversations: vec![PersistedConversationMeta {
                 id: saved_conv_id.clone(),
+                peer_id: String::new(),
                 title: "收藏夹 (Saved Messages)".to_owned(),
                 folder: "全部".to_owned(),
                 is_group: false,
@@ -842,7 +1144,7 @@ impl ProductionEngine {
             ));
         }
         let acc_dir = self.account_dir(trimmed);
-        let meta = load_account_meta(&acc_dir).map_err(|_| {
+        let mut meta = load_account_meta(&acc_dir).map_err(|_| {
             BridgeError::InvalidArg(format!("本机未找到账号 {trimmed}，请先注册或通过助记词恢复"))
         })?;
 
@@ -875,9 +1177,23 @@ impl ProductionEngine {
             .map_err(|e| BridgeError::Io(e.to_string()))?;
         let chunk_store = EncryptedChunkStore::open(acc_dir.join("chunks"), vault_key)
             .map_err(|e| BridgeError::Io(e.to_string()))?;
-        let policy = MultiSelectPolicy::from_template(PolicyTemplate::Balanced)?;
-        let keypool =
-            ComponentKeyPool::generate_full_for_build(&meta.current_device_id, policy, true)?;
+
+        let keypool = open_or_migrate_keypool(&acc_dir, &mut meta, &SecretBytes32(vault_key))?;
+        if !meta.node_bootstrapped
+            && bootstrap_account_on_node(
+                &meta.node_host,
+                &meta.account_id,
+                &meta.current_device_id,
+                &meta.root_pubkey,
+                &meta.opaque_record,
+                &meta.recovery_backup,
+                &keypool,
+            )
+            .is_ok()
+        {
+            meta.node_bootstrapped = true;
+            save_account_meta(&acc_dir, &meta)?;
+        }
 
         let dto = AccountViewDto {
             account_id: meta.account_id.clone(),
@@ -913,7 +1229,7 @@ impl ProductionEngine {
             )));
         }
         let acc_dir = self.account_dir(trimmed);
-        let meta = load_account_meta(&acc_dir).map_err(|_| {
+        let mut meta = load_account_meta(&acc_dir).map_err(|_| {
             BridgeError::InvalidArg(format!("未找到账号 {trimmed} 的加密备份记录"))
         })?;
         let recovered = Zeroizing::new(
@@ -934,9 +1250,7 @@ impl ProductionEngine {
             .map_err(|e| BridgeError::Io(e.to_string()))?;
         let chunk_store = EncryptedChunkStore::open(acc_dir.join("chunks"), vault_key)
             .map_err(|e| BridgeError::Io(e.to_string()))?;
-        let policy = MultiSelectPolicy::from_template(PolicyTemplate::Balanced)?;
-        let keypool =
-            ComponentKeyPool::generate_full_for_build(&meta.current_device_id, policy, true)?;
+        let keypool = open_or_migrate_keypool(&acc_dir, &mut meta, &SecretBytes32(vault_key))?;
 
         let dto = AccountViewDto {
             account_id: meta.account_id.clone(),
@@ -978,31 +1292,215 @@ impl ProductionEngine {
         let acc = self.unlocked.get_mut(account_id).ok_or_else(|| {
             BridgeError::InvalidArg(format!("账号 {account_id} 未登录或已锁定"))
         })?;
-        let conv = acc
+        let conv_idx = acc
             .meta
             .conversations
-            .iter_mut()
-            .find(|c| c.id == conversation_id)
+            .iter()
+            .position(|c| c.id == conversation_id)
             .ok_or_else(|| BridgeError::InvalidArg(format!("未找到会话 {conversation_id}")))?;
 
-        // Exercise real four-dimensional cascaded AEAD + q-way KDF under active conversation policy
-        let policy = parse_policy_dto(&conv.crypto_policy)?;
-        let mut msg_seed = Zeroizing::new([0u8; 32]);
-        csprng_fill(&mut *msg_seed)?;
-        let msg_key = kdf_chain_derive_32(
-            &policy.kdf_algs,
-            b"ECHO-v2.1-LOCAL-MSG",
-            &*msg_seed,
-            conversation_id.as_bytes(),
-        )?;
-        let sealed = cascaded_aead_seal(&policy, &msg_key, conversation_id.as_bytes(), text.as_bytes())?;
-        let verified_pt =
-            cascaded_aead_open(&policy, &msg_key, conversation_id.as_bytes(), &sealed)?;
-        let body = String::from_utf8(verified_pt)
-            .map_err(|e| BridgeError::Internal(format!("utf8 decode failed: {e}")))?;
+        let conv_policy_dto = acc.meta.conversations[conv_idx].crypto_policy.clone();
+        let is_group = acc.meta.conversations[conv_idx].is_group;
+        let peer_id = {
+            let c = &acc.meta.conversations[conv_idx];
+            if !c.peer_id.is_empty() {
+                c.peer_id.clone()
+            } else if !c.id.starts_with("saved-") && c.title.contains('@') {
+                c.title.clone()
+            } else {
+                String::new()
+            }
+        };
+
+        let policy = parse_policy_dto(&conv_policy_dto)?;
+        policy.ensure_all_implemented()?;
 
         let msg_id = Uuid::now_v7().to_string();
         let sent_at_ms = now_ms();
+
+        if conversation_id.starts_with("saved-") || peer_id.is_empty() {
+            // Local Saved Messages: encrypt/verify with active 4D cascaded AEAD + SQLCipher
+            let mut msg_seed = Zeroizing::new([0u8; 32]);
+            csprng_fill(&mut *msg_seed)?;
+            let msg_key = kdf_chain_derive_32(
+                &policy.kdf_algs,
+                b"ECHO-v2.1-LOCAL-MSG",
+                &*msg_seed,
+                conversation_id.as_bytes(),
+            )?;
+            let sealed =
+                cascaded_aead_seal(&policy, &msg_key, conversation_id.as_bytes(), text.as_bytes())?;
+            let verified_pt =
+                cascaded_aead_open(&policy, &msg_key, conversation_id.as_bytes(), &sealed)?;
+            let body = String::from_utf8(verified_pt)
+                .map_err(|e| BridgeError::Internal(format!("utf8 decode failed: {e}")))?;
+
+            acc.vault
+                .insert_message(StoredMessage {
+                    msg_id: msg_id.clone(),
+                    conversation_id: conversation_id.to_owned(),
+                    sender_uid: acc.meta.account_id.clone(),
+                    sender_device_id: acc.meta.current_device_id.clone(),
+                    sent_at_ms,
+                    body: body.clone(),
+                    expires_at_ms: None,
+                })
+                .map_err(|e| BridgeError::Io(e.to_string()))?;
+
+            acc.meta.conversations[conv_idx].last_preview = body.clone();
+            save_account_meta(&acc.vault_dir, &acc.meta)?;
+
+            return Ok(MessageViewDto {
+                msg_id,
+                conversation_id: conversation_id.to_owned(),
+                sender_uid: acc.meta.account_id.clone(),
+                sender_name: acc.meta.display_name.clone(),
+                is_outgoing: true,
+                body,
+                sent_at_ms,
+                delivered: true,
+                is_system_alert: false,
+            });
+        }
+
+        // Production network E2EE delivery via peer's home echo-server (`EchoFrameV2`)
+        let (_, peer_host) = split_federated_id(&peer_id)?;
+
+        // 1. Fetch peer's published account identity & active device from peer's node
+        let info_resp = NodeRpcClient::call(
+            peer_host,
+            &WireNodeRpcRequest::FetchAccount {
+                uid: peer_id.clone(),
+            },
+        )?;
+        let (peer_account, peer_devices) = match info_resp {
+            WireNodeRpcResponse::AccountInfo {
+                account: Some(acc_rec),
+                devices,
+                ..
+            } => (acc_rec, devices),
+            WireNodeRpcResponse::AccountInfo { account: None, .. } => {
+                return Err(BridgeError::InvalidArg(format!(
+                    "对端账号 '{peer_id}' 尚未在节点 '{peer_host}' 注册"
+                )));
+            }
+            other => {
+                return Err(BridgeError::Io(format!(
+                    "节点 '{peer_host}' 返回意外响应: {other:?}"
+                )));
+            }
+        };
+        let target_device = peer_devices.first().ok_or_else(|| {
+            BridgeError::InvalidArg(format!("对端账号 '{peer_id}' 没有可用的在线/已注册设备"))
+        })?;
+
+        // 2. Fetch peer's componentized KEM public keys matching active 4D policy
+        let kem_alg_ids: Vec<u32> = policy.kem_algs.iter().map(|a| a.id()).collect();
+        let pk_resp = NodeRpcClient::call(
+            peer_host,
+            &WireNodeRpcRequest::FetchComponentPreKeys {
+                device_id: target_device.device_id.clone(),
+                alg_ids: kem_alg_ids,
+            },
+        )?;
+        let peer_prekeys = match pk_resp {
+            WireNodeRpcResponse::ComponentPreKeys { prekeys } => prekeys,
+            other => {
+                return Err(BridgeError::Io(format!(
+                    "获取对端 PreKeys 失败，意外响应: {other:?}"
+                )));
+            }
+        };
+        let mut recipient_kem_pks = Vec::with_capacity(policy.kem_algs.len());
+        for pk_row in peer_prekeys {
+            if let Some(alg) = KemAlg::from_id(pk_row.alg_id) {
+                recipient_kem_pks.push(ComponentKemPublicKey {
+                    alg,
+                    pk: pk_row.pubkey_bundle,
+                });
+            }
+        }
+
+        // 3. Real N-way PQC KEM encapsulation + m-of-m MultiSignature + q-way KDF + p-layer AEAD
+        let (kem_ciphertexts, shared_secret) = multi_kem_encaps(&policy, &recipient_kem_pks)?;
+        let mut aad_nonce = [0u8; 16];
+        csprng_fill(&mut aad_nonce)?;
+        let aad = format!(
+            "ECHO-v2.1-SEALED|{peer_id}|{}",
+            blake3::hash(&aad_nonce).to_hex()
+        );
+        let msg_key = kdf_chain_derive_32(
+            &policy.kdf_algs,
+            b"ECHO-v2.1-E2EE-MSG",
+            shared_secret.as_bytes(),
+            aad.as_bytes(),
+        )?;
+
+        let transcript = build_msg_sig_transcript(
+            &msg_id,
+            &acc.meta.account_id,
+            &peer_id,
+            sent_at_ms,
+            text,
+        );
+        let multi_sig = acc.keypool.sign_transcript(
+            &policy,
+            b"ECHO-v2.1-MSG-SIG",
+            transcript.as_bytes(),
+        )?;
+        let sender_pub = acc.keypool.export_public();
+        let sender_sig_pks: Vec<ComponentSigPublicKey> = policy
+            .sig_algs
+            .iter()
+            .filter_map(|alg| sender_pub.sig_pks.get(alg).map(|(_, pk)| pk.clone()))
+            .collect();
+
+        let inner = InnerMessagePayload {
+            msg_id: msg_id.clone(),
+            sender_uid: acc.meta.account_id.clone(),
+            sender_name: acc.meta.display_name.clone(),
+            recipient_uid: peer_id.clone(),
+            is_group,
+            sent_at_ms,
+            body: text.to_owned(),
+            sender_sig_pks,
+            sig_policy_hash: multi_sig.policy_hash,
+            signatures: multi_sig
+                .entries
+                .into_iter()
+                .map(|e| (e.alg_id, e.signature))
+                .collect(),
+        };
+        let inner_bytes = Zeroizing::new(inner.encode());
+        let aead_ciphertext =
+            cascaded_aead_seal(&policy, &msg_key, aad.as_bytes(), &inner_bytes)?;
+        let envelope = WireSealedEnvelope {
+            policy: conv_policy_dto,
+            kem_ciphertexts,
+            aad_nonce,
+            aead_ciphertext,
+        };
+        let outer_ciphertext = envelope.encode();
+
+        // 4. Deliver opaque E2EE ciphertext to peer's echo-server mailbox
+        let deliver_resp = NodeRpcClient::call(
+            peer_host,
+            &WireNodeRpcRequest::MailboxDeliver {
+                queue_id: mailbox_queue_id(&peer_id),
+                capability_token: delivery_capability_token(&peer_id, &peer_account.root_pubkey),
+                outer_ciphertext,
+            },
+        )?;
+        match deliver_resp {
+            WireNodeRpcResponse::Delivered { mailbox_seq: _ } => {}
+            other => {
+                return Err(BridgeError::Io(format!(
+                    "节点 '{peer_host}' 拒绝投递密文信封: {other:?}"
+                )));
+            }
+        }
+
+        // 5. Only after echo-server confirms delivery, persist in local SQLCipher vault
         acc.vault
             .insert_message(StoredMessage {
                 msg_id: msg_id.clone(),
@@ -1010,12 +1508,12 @@ impl ProductionEngine {
                 sender_uid: acc.meta.account_id.clone(),
                 sender_device_id: acc.meta.current_device_id.clone(),
                 sent_at_ms,
-                body: body.clone(),
+                body: text.to_owned(),
                 expires_at_ms: None,
             })
             .map_err(|e| BridgeError::Io(e.to_string()))?;
 
-        conv.last_preview = body.clone();
+        acc.meta.conversations[conv_idx].last_preview = text.to_owned();
         save_account_meta(&acc.vault_dir, &acc.meta)?;
 
         Ok(MessageViewDto {
@@ -1024,11 +1522,171 @@ impl ProductionEngine {
             sender_uid: acc.meta.account_id.clone(),
             sender_name: acc.meta.display_name.clone(),
             is_outgoing: true,
-            body,
+            body: text.to_owned(),
             sent_at_ms,
             delivered: true,
             is_system_alert: false,
         })
+    }
+
+    fn sync_messages(&mut self, account_id: &str) -> Result<usize, BridgeError> {
+        let acc = self.unlocked.get_mut(account_id).ok_or_else(|| {
+            BridgeError::InvalidArg(format!("账号 {account_id} 未登录或已锁定"))
+        })?;
+
+        if !acc.meta.node_bootstrapped {
+            bootstrap_account_on_node(
+                &acc.meta.node_host,
+                &acc.meta.account_id,
+                &acc.meta.current_device_id,
+                &acc.meta.root_pubkey,
+                &acc.meta.opaque_record,
+                &acc.meta.recovery_backup,
+                &acc.keypool,
+            )?;
+            acc.meta.node_bootstrapped = true;
+            save_account_meta(&acc.vault_dir, &acc.meta)?;
+        }
+
+        let queue_id = mailbox_queue_id(&acc.meta.account_id);
+        let fetch_resp = NodeRpcClient::call(
+            &acc.meta.node_host,
+            &WireNodeRpcRequest::MailboxFetch {
+                queue_id: queue_id.clone(),
+                after_seq: acc.meta.last_mailbox_seq,
+            },
+        )?;
+        let items = match fetch_resp {
+            WireNodeRpcResponse::Envelopes { items } => items,
+            other => {
+                return Err(BridgeError::Io(format!(
+                    "拉取信箱消息失败，意外响应: {other:?}"
+                )));
+            }
+        };
+        if items.is_empty() {
+            return Ok(0);
+        }
+
+        let mut imported = 0usize;
+        let mut max_seq = acc.meta.last_mailbox_seq;
+
+        for (seq, outer_bytes) in items {
+            max_seq = max_seq.max(seq);
+            let Ok(env) = WireSealedEnvelope::decode(&outer_bytes) else {
+                continue;
+            };
+            let Ok(policy) = parse_policy_dto(&env.policy) else {
+                continue;
+            };
+            let Ok(shared_secret) = acc.keypool.decaps_for_policy(&policy, &env.kem_ciphertexts)
+            else {
+                continue;
+            };
+            let aad = format!(
+                "ECHO-v2.1-SEALED|{}|{}",
+                acc.meta.account_id,
+                blake3::hash(&env.aad_nonce).to_hex()
+            );
+            let Ok(msg_key) = kdf_chain_derive_32(
+                &policy.kdf_algs,
+                b"ECHO-v2.1-E2EE-MSG",
+                shared_secret.as_bytes(),
+                aad.as_bytes(),
+            ) else {
+                continue;
+            };
+            let Ok(pt) =
+                cascaded_aead_open(&policy, &msg_key, aad.as_bytes(), &env.aead_ciphertext)
+            else {
+                continue;
+            };
+            let Ok(inner) = InnerMessagePayload::decode(&pt) else {
+                continue;
+            };
+
+            // Verify sender's m-of-m all-must-pass MultiSignature before trusting plaintext
+            let transcript = build_msg_sig_transcript(
+                &inner.msg_id,
+                &inner.sender_uid,
+                &inner.recipient_uid,
+                inner.sent_at_ms,
+                &inner.body,
+            );
+            let wire_sig = MultiSignature {
+                policy_hash: inner.sig_policy_hash,
+                entries: inner
+                    .signatures
+                    .into_iter()
+                    .map(|(alg_id, signature)| AlgSignatureEntry { alg_id, signature })
+                    .collect(),
+            };
+            if multi_sig_verify(
+                &policy,
+                &inner.sender_sig_pks,
+                b"ECHO-v2.1-MSG-SIG",
+                transcript.as_bytes(),
+                &wire_sig,
+            )
+            .is_err()
+            {
+                continue;
+            }
+
+            // Locate existing conversation with sender or create one automatically
+            let conv_id = if let Some(existing) = acc
+                .meta
+                .conversations
+                .iter_mut()
+                .find(|c| !c.is_group && c.peer_id == inner.sender_uid)
+            {
+                existing.last_preview = inner.body.clone();
+                existing.id.clone()
+            } else {
+                let new_id = format!("dm-{}", Uuid::now_v7());
+                acc.meta.conversations.push(PersistedConversationMeta {
+                    id: new_id.clone(),
+                    peer_id: inner.sender_uid.clone(),
+                    title: inner.sender_uid.clone(),
+                    folder: "私聊".to_owned(),
+                    is_group: inner.is_group,
+                    last_preview: inner.body.clone(),
+                    pinned: false,
+                    crypto_policy: env.policy,
+                });
+                new_id
+            };
+
+            if acc
+                .vault
+                .insert_message(StoredMessage {
+                    msg_id: inner.msg_id,
+                    conversation_id: conv_id,
+                    sender_uid: inner.sender_uid,
+                    sender_device_id: "remote".to_owned(),
+                    sent_at_ms: inner.sent_at_ms,
+                    body: inner.body,
+                    expires_at_ms: None,
+                })
+                .is_ok()
+            {
+                imported = imported.saturating_add(1);
+            }
+        }
+
+        if max_seq > acc.meta.last_mailbox_seq {
+            acc.meta.last_mailbox_seq = max_seq;
+            save_account_meta(&acc.vault_dir, &acc.meta)?;
+            let _ = NodeRpcClient::call(
+                &acc.meta.node_host,
+                &WireNodeRpcRequest::MailboxBatchAck {
+                    queue_id,
+                    up_to_seq: max_seq,
+                },
+            );
+        }
+
+        Ok(imported)
     }
 
     fn update_conversation_policy(
@@ -1200,6 +1858,123 @@ fn current_platform_label() -> &'static str {
 
 fn host_device_label() -> String {
     format!("ECHO {} 客户端", current_platform_label())
+}
+
+fn derive_root_pubkey(keypool: &ComponentKeyPool) -> Vec<u8> {
+    let mut h = blake3::Hasher::new();
+    h.update(b"ECHO-v2.1-ROOT-PUBKEY|");
+    for entry in keypool.export_wire_entries() {
+        h.update(&entry.alg_id.to_be_bytes());
+        h.update(&(entry.pubkey.len() as u64).to_be_bytes());
+        h.update(&entry.pubkey);
+    }
+    h.finalize().as_bytes().to_vec()
+}
+
+fn open_or_migrate_keypool(
+    acc_dir: &Path,
+    meta: &mut PersistedAccountMeta,
+    vault_key: &SecretBytes32,
+) -> Result<ComponentKeyPool, BridgeError> {
+    if !meta.sealed_keypool.is_empty() {
+        let kp = ComponentKeyPool::open_from_bytes(&meta.sealed_keypool, vault_key)?;
+        if meta.root_pubkey.is_empty() {
+            meta.root_pubkey = derive_root_pubkey(&kp);
+            save_account_meta(acc_dir, meta)?;
+        }
+        return Ok(kp);
+    }
+    let policy = MultiSelectPolicy::from_template(PolicyTemplate::Balanced)?;
+    let kp = ComponentKeyPool::generate_full_for_build(&meta.current_device_id, policy, true)?;
+    meta.sealed_keypool = kp.seal_to_bytes(vault_key)?;
+    meta.root_pubkey = derive_root_pubkey(&kp);
+    meta.node_bootstrapped = false;
+    save_account_meta(acc_dir, meta)?;
+    Ok(kp)
+}
+
+fn bootstrap_account_on_node(
+    node_host: &str,
+    account_id: &str,
+    device_id: &str,
+    root_pubkey: &[u8],
+    opaque_record: &OpaqueRegistrationRecord,
+    recovery_backup: &EncryptedVaultBackup,
+    keypool: &ComponentKeyPool,
+) -> Result<(), BridgeError> {
+    let now_u64 = u64::try_from(now_ms()).unwrap_or(0);
+    let opaque_bytes = serde_json::to_vec(opaque_record)
+        .map_err(|e| BridgeError::Internal(format!("encode opaque record failed: {e}")))?;
+    let backup_bytes = serde_json::to_vec(recovery_backup)
+        .map_err(|e| BridgeError::Internal(format!("encode backup failed: {e}")))?;
+
+    let prekeys: Vec<WirePreKeyRecord> = keypool
+        .export_wire_entries()
+        .into_iter()
+        .map(|entry| WirePreKeyRecord {
+            device_id: device_id.to_owned(),
+            alg_id: entry.alg_id,
+            key_id: entry.key_id,
+            pubkey_bundle: entry.pubkey,
+            one_time: false,
+            created_at: now_u64,
+        })
+        .collect();
+
+    let bootstrap_req = WireNodeRpcRequest::AccountBootstrap {
+        req: Box::new(WireAccountBootstrapRequest {
+            account: WireAccountRecord {
+                uid: account_id.to_owned(),
+                root_pubkey: root_pubkey.to_vec(),
+                status: WireAccountStatus::Active,
+                created_at: now_u64,
+                updated_at: now_u64,
+            },
+            opaque: WireOpaqueRecordRow {
+                uid: account_id.to_owned(),
+                registration_record: opaque_bytes,
+                opaque_suite_version: 1,
+                updated_at: now_u64,
+            },
+            initial_device: WireDeviceRecord {
+                device_id: device_id.to_owned(),
+                uid: account_id.to_owned(),
+                certificate: root_pubkey.to_vec(),
+                platform: current_platform_label().to_ascii_lowercase(),
+                last_seen_at: now_u64,
+                updated_at: now_u64,
+            },
+            initial_prekeys: prekeys,
+            root_key_backup: Some(WireRootKeyBackupRow {
+                uid: account_id.to_owned(),
+                ciphertext: backup_bytes,
+                version: 1,
+                updated_at: now_u64,
+            }),
+        }),
+        initial_session_token_hash: None,
+        session_expires_at: None,
+    };
+
+    NodeRpcClient::call(node_host, &bootstrap_req)?;
+    NodeRpcClient::call(
+        node_host,
+        &WireNodeRpcRequest::MailboxAuthorize {
+            queue_id: mailbox_queue_id(account_id),
+            capability_token: delivery_capability_token(account_id, root_pubkey),
+        },
+    )?;
+    Ok(())
+}
+
+fn build_msg_sig_transcript(
+    msg_id: &str,
+    sender_uid: &str,
+    recipient_uid: &str,
+    sent_at_ms: i64,
+    body: &str,
+) -> String {
+    format!("{msg_id}|{sender_uid}|{recipient_uid}|{sent_at_ms}|{body}")
 }
 
 fn to_json<T: Serialize>(val: T) -> Result<serde_json::Value, BridgeError> {

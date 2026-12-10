@@ -19,6 +19,7 @@ echo-storage = { path = "../echo-storage" }
 echo-net = { path = "../echo-net" }
 echo-core = { workspace = true }
 blake3 = "1.5"
+bytes = { workspace = true }
 getrandom = "0.2"
 serde = { workspace = true }
 serde_json = "1.0"
@@ -30,6 +31,7 @@ uuid = { version = "1.11", features = ["v7", "serde"] }
 zeroize = { version = "1.8", features = ["derive"] }
 
 [dev-dependencies]
+echo-server = { path = "../echo-server" }
 tempfile = "3.15"
 
 [lints]

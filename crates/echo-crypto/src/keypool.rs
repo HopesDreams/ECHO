@@ -9,7 +9,10 @@ use std::fmt;
 
 use echo_proto::models::{ComponentKeyEntry, MultiHello};
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
+use crate::aead::{aead_open, aead_seal};
+use crate::enclave::SecretBytes32;
 use crate::error::CryptoError;
 use crate::multi_select::{
     component_kem_keygen, component_sig_keygen, multi_kem_decaps, multi_kem_encaps,
@@ -17,6 +20,7 @@ use crate::multi_select::{
     ComponentKemPublicKey, ComponentSigKeypair, ComponentSigPublicKey, KdfAlg, KemAlg,
     MultiSelectPolicy, MultiSelectRatchetSession, SigAlg, MAX_ALGS_PER_DIMENSION,
 };
+use crate::policy::{AeadMode, KdfMode};
 
 /// Public componentized key directory entry published by a device to its home node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +293,108 @@ impl ComponentKeyPool {
             self.sig_keys.insert(alg, (kid, kp));
         }
         sig_res
+    }
+
+    /// Decapsulates incoming multi-select KEM ciphertexts using this pool's KEM keypairs
+    /// non-destructively (preserving reusable PreKey pairs across incoming envelopes).
+    pub fn decaps_for_policy(
+        &mut self,
+        policy: &MultiSelectPolicy,
+        ciphertexts: &[ComponentKemCiphertext],
+    ) -> Result<SecretBytes32, CryptoError> {
+        policy.ensure_all_implemented()?;
+        let mut owned_kps = Vec::with_capacity(policy.kem_algs.len());
+        let mut meta = Vec::with_capacity(policy.kem_algs.len());
+        for &alg in &policy.kem_algs {
+            let (kid, kp) = self.kem_keys.remove(&alg).ok_or_else(|| {
+                CryptoError::InvalidArg(format!("keypool missing KEM key {alg:?}"))
+            })?;
+            meta.push((alg, kid));
+            owned_kps.push(kp);
+        }
+        let res = multi_kem_decaps(policy, &owned_kps, ciphertexts);
+        for ((alg, kid), kp) in meta.into_iter().zip(owned_kps) {
+            self.kem_keys.insert(alg, (kid, kp));
+        }
+        res
+    }
+
+    /// Seals this entire private [`ComponentKeyPool`] under `wrap_key` (XChaCha20-Poly1305)
+    /// so it can be persisted encrypted on disk without ever exposing plaintext secret keys.
+    pub fn seal_to_bytes(&self, wrap_key: &SecretBytes32) -> Result<Vec<u8>, CryptoError> {
+        #[derive(Serialize)]
+        struct SealedKeyPoolPayload<'a> {
+            device_id: &'a str,
+            next_key_id: u32,
+            kem_keys: Vec<(KemAlg, u32, &'a ComponentKemPublicKey, &'a [u8])>,
+            sig_keys: Vec<(SigAlg, u32, &'a ComponentSigPublicKey, &'a [u8])>,
+            capabilities: &'a PeerCapabilities,
+        }
+
+        let payload = SealedKeyPoolPayload {
+            device_id: &self.device_id,
+            next_key_id: self.next_key_id,
+            kem_keys: self
+                .kem_keys
+                .iter()
+                .map(|(&alg, (kid, kp))| (alg, *kid, &kp.public, kp.secret_bytes()))
+                .collect(),
+            sig_keys: self
+                .sig_keys
+                .iter()
+                .map(|(&alg, (kid, kp))| (alg, *kid, &kp.public, kp.secret_bytes()))
+                .collect(),
+            capabilities: &self.capabilities,
+        };
+        let encoded = Zeroizing::new(
+            serde_json::to_vec(&payload)
+                .map_err(|e| CryptoError::InvalidArg(format!("serialize keypool failed: {e}")))?,
+        );
+        aead_seal(
+            AeadMode::XChaCha20Poly1305,
+            KdfMode::HkdfBlake3,
+            wrap_key,
+            b"ECHO-v2.1-SEALED-KEYPOOL",
+            &encoded,
+        )
+    }
+
+    /// Opens a previously sealed [`ComponentKeyPool`] using `wrap_key`.
+    pub fn open_from_bytes(sealed: &[u8], wrap_key: &SecretBytes32) -> Result<Self, CryptoError> {
+        #[derive(Deserialize)]
+        struct OwnedKeyPoolPayload {
+            device_id: String,
+            next_key_id: u32,
+            kem_keys: Vec<(KemAlg, u32, ComponentKemPublicKey, Vec<u8>)>,
+            sig_keys: Vec<(SigAlg, u32, ComponentSigPublicKey, Vec<u8>)>,
+            capabilities: PeerCapabilities,
+        }
+
+        let pt = Zeroizing::new(aead_open(
+            AeadMode::XChaCha20Poly1305,
+            KdfMode::HkdfBlake3,
+            wrap_key,
+            b"ECHO-v2.1-SEALED-KEYPOOL",
+            sealed,
+        )?);
+        let parsed: OwnedKeyPoolPayload = serde_json::from_slice(&pt)
+            .map_err(|e| CryptoError::InvalidArg(format!("parse sealed keypool failed: {e}")))?;
+
+        let mut kem_keys = BTreeMap::new();
+        for (alg, kid, pubk, sk) in parsed.kem_keys {
+            kem_keys.insert(alg, (kid, ComponentKemKeypair::from_raw(pubk, sk)));
+        }
+        let mut sig_keys = BTreeMap::new();
+        for (alg, kid, pubk, sk) in parsed.sig_keys {
+            sig_keys.insert(alg, (kid, ComponentSigKeypair::from_raw(pubk, sk)));
+        }
+        Ok(Self {
+            device_id: parsed.device_id,
+            next_key_id: parsed.next_key_id,
+            kem_keys,
+            sig_keys,
+            capabilities: parsed.capabilities,
+        })
     }
 }
 

@@ -22,8 +22,6 @@ class AuthPage extends ConsumerStatefulWidget {
 }
 
 class _AuthPageState extends ConsumerState<AuthPage> {
-  final MiuixLayerBackdrop _backdrop = MiuixLayerBackdrop();
-
   int _tabIndex = 0; // 0: Login, 1: Register, 2: Recover / QR Pair
   bool _busy = false;
   String? _error;
@@ -32,7 +30,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   final _loginPassCtrl = TextEditingController();
 
   final _regUserCtrl = TextEditingController();
-  final _regHostCtrl = TextEditingController(text: 'echo.local');
+  final _regHostCtrl = TextEditingController(text: '127.0.0.1:7443');
   final _regPassCtrl = TextEditingController();
   final _regPassConfirmCtrl = TextEditingController();
   final _regOtpCtrl = TextEditingController();
@@ -54,7 +52,6 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   @override
   void dispose() {
-    _backdrop.dispose();
     _loginIdCtrl.dispose();
     _loginPassCtrl.dispose();
     _regUserCtrl.dispose();
@@ -201,21 +198,18 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       content: (padding) => Stack(
         children: [
           Positioned.fill(
-            child: MiuixLayerBackdropCapture(
-              backdrop: _backdrop,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      tokens.surfaceBgPrimary,
-                      tokens.accentPrimary.withValues(
-                        alpha: tokens.appearance == Brightness.dark ? 0.14 : 0.10,
-                      ),
-                      tokens.surfaceBgPrimary,
-                    ],
-                  ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    tokens.surfaceBgPrimary,
+                    tokens.accentPrimary.withValues(
+                      alpha: tokens.appearance == Brightness.dark ? 0.18 : 0.14,
+                    ),
+                    tokens.surfaceBgPrimary,
+                  ],
                 ),
               ),
             ),
@@ -246,7 +240,6 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     return EchoGlassSurface(
       prefs: prefs,
       tokens: tokens,
-      backdrop: _backdrop,
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -479,7 +472,6 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     return EchoGlassSurface(
       prefs: prefs,
       tokens: tokens,
-      backdrop: _backdrop,
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

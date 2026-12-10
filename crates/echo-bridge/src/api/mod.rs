@@ -391,103 +391,119 @@ mod tests {
         assert!(resp_revoked.starts_with("HTTP/1.1 403 Forbidden"));
     }
 
-    #[test]
-    fn production_engine_register_opaque_login_sqlcipher_and_mnemonic_recovery() {
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn production_engine_register_opaque_login_sqlcipher_and_mnemonic_recovery() {
+        let bind_addr: std::net::SocketAddr = match "127.0.0.1:0".parse() {
+            Ok(a) => a,
+            Err(_) => return,
+        };
+        let bound = echo_server::server::bind_node_server(bind_addr, false).await;
+        assert!(bound.is_ok());
+        let Ok((server_addr, server_handle)) = bound else {
+            return;
+        };
+        let node_host = server_addr.to_string();
+        let alice_id = format!("alice@{node_host}");
+
         let dir = tempfile::tempdir().ok();
         assert!(dir.is_some());
         let Some(dir) = dir else { return };
+        let dir_path = dir.path().to_path_buf();
 
-        let engine = crate::production::ProductionEngine::open(dir.path()).ok();
-        assert!(engine.is_some());
-        let Some(mut engine) = engine else { return };
+        let join = tokio::task::spawn_blocking(move || {
+            let engine = crate::production::ProductionEngine::open(&dir_path).ok();
+            assert!(engine.is_some());
+            let Some(mut engine) = engine else { return };
 
-        // 1. Register new account via OPAQUE + BIP-39 + SQLCipher
-        let reg_raw = engine
-            .handle_json(
-                r##"{"op":"register_account","username":"alice","node_host":"echo.example.org","password":"super-secret-password"}"##,
-            )
-            .ok();
-        assert!(reg_raw.is_some());
-        let Some(reg_raw) = reg_raw else { return };
-        let reg_val: serde_json::Value = serde_json::from_str(&reg_raw).unwrap_or_default();
-        assert_eq!(
-            reg_val["account"]["account_id"].as_str(),
-            Some("alice@echo.example.org")
-        );
-        let words: Vec<String> = reg_val["mnemonic24_words"]
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
+            // 1. Register new account via OPAQUE + BIP-39 + SQLCipher + echo-server bootstrap
+            let reg_req = serde_json::json!({
+                "op": "register_account",
+                "username": "alice",
+                "node_host": node_host,
+                "password": "super-secret-password"
             })
-            .unwrap_or_default();
-        assert_eq!(words.len(), 24);
+            .to_string();
+            let reg_raw = engine.handle_json(&reg_req).ok();
+            assert!(reg_raw.is_some());
+            let Some(reg_raw) = reg_raw else { return };
+            let reg_val: serde_json::Value = serde_json::from_str(&reg_raw).unwrap_or_default();
+            assert_eq!(reg_val["account"]["account_id"].as_str(), Some(alice_id.as_str()));
+            let words: Vec<String> = reg_val["mnemonic24_words"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            assert_eq!(words.len(), 24);
 
-        // 2. Create conversation & send cascaded-AEAD encrypted message persisted to SQLCipher
-        let conv_raw = engine
-            .handle_json(
-                r##"{"op":"create_conversation","account_id":"alice@echo.example.org","peer_id":"bob@echo.example.org","title":"Bob","is_group":false}"##,
-            )
-            .ok();
-        assert!(conv_raw.is_some());
-        let Some(conv_raw) = conv_raw else { return };
-        let conv_val: serde_json::Value = serde_json::from_str(&conv_raw).unwrap_or_default();
-        let conv_id = conv_val["id"].as_str().unwrap_or("");
-        assert!(!conv_id.is_empty());
+            // 2. Send cascaded-AEAD encrypted message to local Saved Messages persisted in SQLCipher
+            let saved_conv_id = format!("saved-{alice_id}");
+            let send_req = serde_json::json!({
+                "op": "send_text",
+                "account_id": alice_id,
+                "conversation_id": saved_conv_id,
+                "text": "Hello production SQLCipher!"
+            })
+            .to_string();
+            assert!(engine.handle_json(&send_req).is_ok());
 
-        let send_req = serde_json::json!({
-            "op": "send_text",
-            "account_id": "alice@echo.example.org",
-            "conversation_id": conv_id,
-            "text": "Hello production SQLCipher!"
+            // 3. Drop engine (simulate app restart) -> reopen -> wrong password fails, right password succeeds
+            drop(engine);
+            let engine2 = crate::production::ProductionEngine::open(&dir_path).ok();
+            assert!(engine2.is_some());
+            let Some(mut engine2) = engine2 else { return };
+
+            let bad_login = serde_json::json!({
+                "op": "login_opaque",
+                "account_id": alice_id,
+                "password": "wrong-password"
+            })
+            .to_string();
+            assert!(engine2.handle_json(&bad_login).is_err());
+
+            let good_login = serde_json::json!({
+                "op": "login_opaque",
+                "account_id": alice_id,
+                "password": "super-secret-password"
+            })
+            .to_string();
+            assert!(engine2.handle_json(&good_login).is_ok());
+
+            // 4. Verify SQLCipher persisted message survived restart
+            let list_req = serde_json::json!({
+                "op": "list_messages",
+                "account_id": alice_id,
+                "conversation_id": saved_conv_id
+            })
+            .to_string();
+            let msgs_raw = engine2.handle_json(&list_req).ok();
+            assert!(msgs_raw.is_some());
+            if let Some(m) = msgs_raw {
+                assert!(m.contains("Hello production SQLCipher!"));
+            }
+
+            // 5. Logout & verify 24-word BIP-39 mnemonic recovery unlocks vault
+            let logout_req = serde_json::json!({
+                "op": "logout_account",
+                "account_id": alice_id
+            })
+            .to_string();
+            assert!(engine2.handle_json(&logout_req).is_ok());
+
+            let rec_req = serde_json::json!({
+                "op": "recover_with_mnemonic",
+                "account_id": alice_id,
+                "password": "super-secret-password",
+                "mnemonic24": words.join(" ")
+            })
+            .to_string();
+            assert!(engine2.handle_json(&rec_req).is_ok());
         })
-        .to_string();
-        assert!(engine.handle_json(&send_req).is_ok());
-
-        // 3. Drop engine (simulate app restart) -> reopen -> wrong password MUST fail, right password succeeds
-        drop(engine);
-        let engine2 = crate::production::ProductionEngine::open(dir.path()).ok();
-        assert!(engine2.is_some());
-        let Some(mut engine2) = engine2 else { return };
-
-        assert!(engine2
-            .handle_json(
-                r##"{"op":"login_opaque","account_id":"alice@echo.example.org","password":"wrong-password"}"##,
-            )
-            .is_err());
-
-        assert!(engine2
-            .handle_json(
-                r##"{"op":"login_opaque","account_id":"alice@echo.example.org","password":"super-secret-password"}"##,
-            )
-            .is_ok());
-
-        // 4. Verify SQLCipher persisted message survived restart
-        let list_req = serde_json::json!({
-            "op": "list_messages",
-            "account_id": "alice@echo.example.org",
-            "conversation_id": conv_id
-        })
-        .to_string();
-        let msgs_raw = engine2.handle_json(&list_req).ok();
-        assert!(msgs_raw.is_some());
-        if let Some(m) = msgs_raw {
-            assert!(m.contains("Hello production SQLCipher!"));
-        }
-
-        // 5. Logout & verify 24-word BIP-39 mnemonic recovery unlocks vault
-        assert!(engine2
-            .handle_json(r##"{"op":"logout_account","account_id":"alice@echo.example.org"}"##)
-            .is_ok());
-        let rec_req = serde_json::json!({
-            "op": "recover_with_mnemonic",
-            "account_id": "alice@echo.example.org",
-            "password": "super-secret-password",
-            "mnemonic24": words.join(" ")
-        })
-        .to_string();
-        assert!(engine2.handle_json(&rec_req).is_ok());
+        .await;
+        assert!(join.is_ok());
+        server_handle.abort();
     }
 
     async fn http_get(addr: std::net::SocketAddr, path: &str, range: Option<&str>) -> String {

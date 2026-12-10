@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Mutex;
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 use crate::auth::ServerError;
 use crate::rendezvous::PublicRendezvousRelay;
@@ -254,7 +254,7 @@ pub async fn bind_node_server_with_state(
                     let st = Arc::clone(&state);
                     tokio::spawn(async move {
                         if let Err(e) = handle_connection(stream, st).await {
-                            debug!("connection {peer} closed: {e}");
+                            warn!("connection {peer} closed: {e}");
                         }
                     });
                 }

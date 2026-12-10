@@ -15,7 +15,7 @@ import 'topology_settings_page.dart';
 /// Production Settings Page with persisted controls for:
 /// - Hot-loaded `.echolang.json` language packs (instant switch, directory watch, template export,
 ///   JSON paste & live reload without recompiling)
-/// - HyperOS 4 Liquid Glass & component effects (`MiuixGlassPanel` live shader preview,
+/// - HyperOS 4 Liquid Glass & component effects (native single-pass GPU `BackdropFilter` preview,
 ///   preset, blur radius, alpha, rim stroke, component corner radius)
 /// - Font scale (`75%..135%`)
 /// - Appearance mode & Monet seed color + `.echotheme.json` import
@@ -39,7 +39,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ('Indigo', '#5C7CFA'),
   ];
 
-  final MiuixLayerBackdrop _previewBackdrop = MiuixLayerBackdrop();
   final _customHexCtrl = TextEditingController();
   final _customThemeJsonCtrl = TextEditingController();
   final _langPackJsonCtrl = TextEditingController();
@@ -51,7 +50,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   void dispose() {
-    _previewBackdrop.dispose();
     _customHexCtrl.dispose();
     _customThemeJsonCtrl.dispose();
     _langPackJsonCtrl.dispose();
@@ -659,48 +657,45 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: MiuixLayerBackdropCapture(
-                backdrop: _previewBackdrop,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        tokens.accentPrimary,
-                        tokens.accentPqcBadge,
-                        tokens.surfaceBgElevated,
-                      ],
-                    ),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 24,
-                        top: 18,
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.28),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: 36,
-                        bottom: 12,
-                        child: Container(
-                          width: 112,
-                          height: 112,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: tokens.accentDanger.withValues(alpha: 0.35),
-                          ),
-                        ),
-                      ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      tokens.accentPrimary,
+                      tokens.accentPqcBadge,
+                      tokens.surfaceBgElevated,
                     ],
                   ),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 24,
+                      top: 18,
+                      child: Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.28),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 36,
+                      bottom: 12,
+                      child: Container(
+                        width: 112,
+                        height: 112,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: tokens.accentDanger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -710,7 +705,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 child: EchoGlassSurface(
                   prefs: prefs,
                   tokens: tokens,
-                  backdrop: _previewBackdrop,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

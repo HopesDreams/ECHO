@@ -55,8 +55,12 @@ abstract interface class EchoApi {
   /// Fetches persisted decrypted messages from SQLCipher for the active conversation.
   Future<List<MessageView>> listMessages(String accountId, String conversationId);
 
-  /// Sends an encrypted text message through `libecho_bridge` -> `echo-crypto` -> SQLCipher.
+  /// Sends an encrypted text message through `libecho_bridge` -> `echo-crypto` -> `echo-server` -> SQLCipher.
   Future<MessageView> sendText(String accountId, String conversationId, String text);
+
+  /// Pulls sealed E2EE envelopes from `echo-server`, decrypts & verifies signatures, persists to SQLCipher,
+  /// and acknowledges on the server. Returns the count of newly imported messages.
+  Future<int> syncMessages(String accountId);
 
   /// Updates the four-dimensional multi-select crypto policy for a conversation.
   Future<void> updateConversationPolicy(

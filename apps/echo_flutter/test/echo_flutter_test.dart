@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:echo_flutter/application/models.dart';
+import 'package:echo_flutter/application/providers.dart';
 import 'package:echo_flutter/infrastructure/i18n/lang_pack_store.dart';
 import 'package:echo_flutter/infrastructure/preferences/ui_prefs_store.dart';
+import 'package:echo_flutter/main.dart';
 import 'package:echo_flutter/presentation/theme/echo_theme_tokens.dart';
 import 'package:echo_flutter/presentation/widgets/wasm_card_renderer.dart';
 
@@ -246,6 +249,33 @@ void main() {
         ),
         throwsFormatException,
       );
+    });
+  });
+
+  group('UI Responsiveness & Non-Blocking Liquid Glass', () {
+    testWidgets('AuthPage pumps, settles cleanly without repaint deadlock, and switches tabs', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            initialUiPrefsProvider.overrideWithValue(
+              const UiPreferences(localeCode: 'zh-CN', liquidGlassEnabled: true),
+            ),
+            knownAccountsProvider.overrideWith((ref) async => const <AccountSummary>[]),
+          ],
+          child: const EchoApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify initial Chinese login screen rendered and settled.
+      expect(find.text('登录并解锁加密金库'), findsOneWidget);
+
+      // Tap Register tab and verify immediate UI response.
+      await tester.tap(find.text('注册'));
+      await tester.pumpAndSettle();
+      expect(find.text('注册账号并生成 24 词助记词'), findsOneWidget);
     });
   });
 }

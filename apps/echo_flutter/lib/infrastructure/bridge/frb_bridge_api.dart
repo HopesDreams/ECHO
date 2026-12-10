@@ -358,6 +358,15 @@ class RealEchoBridgeApi implements EchoApi {
   }
 
   @override
+  Future<int> syncMessages(String accountId) async {
+    final data = _invoke({
+      'op': 'sync_messages',
+      'account_id': accountId,
+    }) as Map<String, dynamic>;
+    return (data['new_messages'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
   Future<void> updateConversationPolicy(
     String accountId,
     String conversationId,

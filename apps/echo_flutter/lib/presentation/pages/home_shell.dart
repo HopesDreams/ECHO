@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,22 +31,75 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   static const List<String> _folderIds = ['all', 'dm', 'group'];
 
   final TextEditingController _composerController = TextEditingController();
+  Timer? _syncTimer;
+  bool _syncing = false;
+  bool _sending = false;
+  String? _sendError;
   bool _showDetailsPanel = true;
   bool _mobileInChat = false;
 
   @override
+  void initState() {
+    super.initState();
+    _syncTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      unawaited(_syncIncomingMessages());
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_syncIncomingMessages());
+    });
+  }
+
+  @override
   void dispose() {
+    _syncTimer?.cancel();
     _composerController.dispose();
     super.dispose();
   }
 
+  Future<void> _syncIncomingMessages() async {
+    if (_syncing || !mounted) return;
+    final accountId = ref.read(activeAccountIdProvider);
+    if (accountId == null || accountId.isEmpty) return;
+    _syncing = true;
+    try {
+      final count = await ref.read(echoApiProvider).syncMessages(accountId);
+      if (count > 0 && mounted) {
+        ref.invalidate(conversationsProvider);
+        final convId = ref.read(selectedConversationIdProvider);
+        if (convId != null && convId.isNotEmpty) {
+          ref.invalidate(messagesProvider((accountId: accountId, conversationId: convId)));
+        }
+      }
+    } on Object {
+      // Transient polling errors do not disrupt active typing; explicit sends surface errors.
+    } finally {
+      _syncing = false;
+    }
+  }
+
   Future<void> _sendMessage(String accountId, String convId) async {
     final text = _composerController.text.trim();
-    if (text.isEmpty) return;
-    _composerController.clear();
-    await ref.read(echoApiProvider).sendText(accountId, convId, text);
-    ref.invalidate(messagesProvider((accountId: accountId, conversationId: convId)));
-    ref.invalidate(conversationsProvider);
+    if (text.isEmpty || _sending) return;
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
+    try {
+      await ref.read(echoApiProvider).sendText(accountId, convId, text);
+      _composerController.clear();
+      ref.invalidate(messagesProvider((accountId: accountId, conversationId: convId)));
+      ref.invalidate(conversationsProvider);
+    } on Object catch (e) {
+      if (mounted) {
+        final msg = e
+            .toString()
+            .replaceFirst('Bad state: ', '')
+            .replaceFirst('Invalid argument(s): ', '');
+        setState(() => _sendError = msg);
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _openCreateConversationDialog(
@@ -56,6 +111,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final peerCtrl = TextEditingController();
     final titleCtrl = TextEditingController();
     var isGroup = false;
+    String? dialogError;
 
     await showDialog<void>(
       context: context,
@@ -70,6 +126,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 MiuixTextField(
                   controller: peerCtrl,
@@ -88,6 +145,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   value: isGroup,
                   onChanged: (v) => setDialogState(() => isGroup = v),
                 ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 8),
+                  MiuixText(
+                    dialogError!,
+                    style: TextStyle(color: tokens.accentDanger, fontSize: 12),
+                  ),
+                ],
               ],
             ),
           ),
@@ -98,15 +162,24 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               colors: MiuixButtonDefaults.buttonColorsPrimary(ctx),
               onPressed: () async {
                 if (peerCtrl.text.trim().isEmpty) return;
-                final created = await ref.read(echoApiProvider).createConversation(
-                      accountId: accountId,
-                      peerId: peerCtrl.text.trim(),
-                      title: titleCtrl.text.trim(),
-                      isGroup: isGroup,
-                    );
-                ref.invalidate(conversationsProvider);
-                ref.read(selectedConversationIdProvider.notifier).state = created.id;
-                if (ctx.mounted) Navigator.of(ctx).pop();
+                try {
+                  final created = await ref.read(echoApiProvider).createConversation(
+                        accountId: accountId,
+                        peerId: peerCtrl.text.trim(),
+                        title: titleCtrl.text.trim(),
+                        isGroup: isGroup,
+                      );
+                  ref.invalidate(conversationsProvider);
+                  ref.read(selectedConversationIdProvider.notifier).state = created.id;
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                } on Object catch (e) {
+                  setDialogState(() {
+                    dialogError = e
+                        .toString()
+                        .replaceFirst('Bad state: ', '')
+                        .replaceFirst('Invalid argument(s): ', '');
+                  });
+                }
               },
             ),
           ],
@@ -386,6 +459,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 ),
               ),
               Tooltip(
+                message: s.t('home.syncTooltip'),
+                child: MiuixIconButton(
+                  onPressed: () => unawaited(_syncIncomingMessages()),
+                  child: Icon(Icons.sync, color: tokens.textSecondary, size: 19),
+                ),
+              ),
+              Tooltip(
                 message: s.t('home.newConvTooltip'),
                 child: MiuixIconButton(
                   onPressed: () =>
@@ -560,6 +640,30 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             error: (e, _) => Center(child: MiuixText(s.t('home.loadFailed', {'error': '$e'}))),
           ),
         ),
+        if (_sendError != null)
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: tokens.accentDanger.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: tokens.accentDanger.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: MiuixText(
+                    s.t('home.sendFailed', {'error': _sendError!}),
+                    style: TextStyle(color: tokens.accentDanger, fontSize: 12),
+                  ),
+                ),
+                MiuixIconButton(
+                  onPressed: () => setState(() => _sendError = null),
+                  child: Icon(Icons.close, size: 16, color: tokens.accentDanger),
+                ),
+              ],
+            ),
+          ),
         EchoGlassSurface(
           prefs: prefs,
           tokens: tokens,
@@ -578,9 +682,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               ),
               const SizedBox(width: 10),
               MiuixTextButton(
-                s.t('common.send'),
+                _sending ? s.t('home.msgSending') : s.t('common.send'),
                 colors: MiuixButtonDefaults.buttonColorsPrimary(context),
-                onPressed: () => _sendMessage(accountId, conv.id),
+                onPressed: _sending ? null : () => _sendMessage(accountId, conv.id),
               ),
             ],
           ),
