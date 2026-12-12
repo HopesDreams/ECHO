@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io' show Directory, File, Platform;
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../application/echo_api.dart';
@@ -38,74 +39,197 @@ typedef _ReadChunkBytesDart = ffi.Pointer<ffi.Uint8> Function(
   int chunkLen,
 );
 
-/// Production in-process `dart:ffi` adapter binding [EchoApi] directly to `libecho_bridge`.
-///
-/// Zero mock/demo data: every auth handshake, 24-word mnemonic, SQLCipher database write,
-/// cascaded AEAD encryption, and adaptive route update executes natively inside Rust.
-class RealEchoBridgeApi implements EchoApi {
-  RealEchoBridgeApi({String? bridgeLibraryPath, String? dataRootPath})
-      : _lib = _openBridgeLibrary(bridgeLibraryPath) {
-    _alloc = _lib.lookupFunction<_AllocNative, _AllocDart>('echo_bridge_alloc');
-    _freeBytes = _lib.lookupFunction<_FreeBytesNative, _FreeBytesDart>('echo_bridge_free_bytes');
-    _initBytes = _lib.lookupFunction<_InitBytesNative, _InitBytesDart>('echo_bridge_init_bytes');
-    _invokeBytes =
-        _lib.lookupFunction<_InvokeBytesNative, _InvokeBytesDart>('echo_bridge_invoke_bytes');
-    _readChunkBytes = _lib.lookupFunction<_ReadChunkBytesNative, _ReadChunkBytesDart>(
-      'echo_bridge_read_chunk_bytes',
-    );
-    _initializeEngine(dataRootPath ?? _defaultDataRoot());
+/// Top-level entry point for the dedicated background Dart worker [Isolate] that executes
+/// all `libecho_bridge` FFI calls (Argon2id, OPAQUE, SQLCipher, and TCP `EchoFrameV2` I/O)
+/// completely off the Flutter UI / GTK main thread.
+void _bridgeWorkerMain(List<Object?> bootstrap) {
+  final initReplyPort = bootstrap[0]! as SendPort;
+  final explicitLibPath = bootstrap[1] as String?;
+  final dataRootPath = bootstrap[2]! as String;
+  final exeDir = bootstrap[3]! as String;
+  final cwdPath = bootstrap[4]! as String;
+
+  final ffi.DynamicLibrary lib;
+  try {
+    lib = _openBridgeLibrary(explicitLibPath, exeDir: exeDir, cwdPath: cwdPath);
+  } on Object catch (e) {
+    initReplyPort.send(<Object?>[false, e.toString()]);
+    return;
   }
 
-  final ffi.DynamicLibrary _lib;
-  late final _AllocDart _alloc;
-  late final _FreeBytesDart _freeBytes;
-  late final _InitBytesDart _initBytes;
-  late final _InvokeBytesDart _invokeBytes;
-  late final _ReadChunkBytesDart _readChunkBytes;
+  final alloc = lib.lookupFunction<_AllocNative, _AllocDart>('echo_bridge_alloc');
+  final freeBytes = lib.lookupFunction<_FreeBytesNative, _FreeBytesDart>('echo_bridge_free_bytes');
+  final initBytes = lib.lookupFunction<_InitBytesNative, _InitBytesDart>('echo_bridge_init_bytes');
+  final invokeBytes =
+      lib.lookupFunction<_InvokeBytesNative, _InvokeBytesDart>('echo_bridge_invoke_bytes');
+  final readChunkBytes = lib.lookupFunction<_ReadChunkBytesNative, _ReadChunkBytesDart>(
+    'echo_bridge_read_chunk_bytes',
+  );
 
-  final _routeStream = StreamController<RouteStatusView>.broadcast();
-
-  static ffi.DynamicLibrary _openBridgeLibrary(String? explicitPath) {
-    if (explicitPath != null && explicitPath.isNotEmpty) {
-      return ffi.DynamicLibrary.open(explicitPath);
+  // Initialize the Rust ProductionEngine on the background worker thread
+  try {
+    final bytes = utf8.encode(dataRootPath);
+    final ptr = alloc(bytes.length);
+    if (ptr == ffi.nullptr) {
+      throw StateError('echo_bridge_alloc failed');
     }
-    final candidates = <String>[];
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    if (Platform.isLinux) {
-      candidates.addAll([
-        '$exeDir/lib/libecho_bridge.so',
-        '$exeDir/libecho_bridge.so',
-        '${Directory.current.path}/../../target/release/libecho_bridge.so',
-        '${Directory.current.path}/target/release/libecho_bridge.so',
-        'libecho_bridge.so',
-      ]);
-    } else if (Platform.isWindows) {
-      candidates.addAll([
-        '$exeDir\\echo_bridge.dll',
-        '${Directory.current.path}\\..\\..\\target\\release\\echo_bridge.dll',
-        'echo_bridge.dll',
-      ]);
-    } else if (Platform.isAndroid) {
-      candidates.add('libecho_bridge.so');
-    } else if (Platform.isMacOS) {
-      candidates.addAll(['$exeDir/../Frameworks/libecho_bridge.dylib', 'libecho_bridge.dylib']);
+    try {
+      ptr.asTypedList(bytes.length).setAll(0, bytes);
+      final status = initBytes(ptr, bytes.length);
+      if (status != 0) {
+        throw StateError('echo_bridge_init_bytes failed with EchoStatus=$status');
+      }
+    } finally {
+      freeBytes(ptr, bytes.length);
     }
+  } on Object catch (e) {
+    initReplyPort.send(<Object?>[false, e.toString()]);
+    return;
+  }
 
-    Object? lastError;
-    for (final path in candidates) {
+  final commandPort = ReceivePort();
+  initReplyPort.send(<Object?>[true, commandPort.sendPort]);
+
+  commandPort.listen((dynamic message) {
+    if (message == null) {
+      commandPort.close();
+      return;
+    }
+    final req = message as List<Object?>;
+    final kind = req[0]! as String;
+    final replyPort = req[1]! as SendPort;
+
+    if (kind == 'invoke') {
+      final jsonStr = req[2]! as String;
       try {
-        if (path.contains('/') || path.contains('\\')) {
-          if (!File(path).existsSync()) continue;
+        final reqBytes = utf8.encode(jsonStr);
+        final reqPtr = alloc(reqBytes.length);
+        if (reqPtr == ffi.nullptr) {
+          throw StateError('echo_bridge_alloc returned null');
         }
-        return ffi.DynamicLibrary.open(path);
+        ffi.Pointer<ffi.Uint8> respPtr = ffi.nullptr;
+        var respTotalLen = 0;
+        try {
+          reqPtr.asTypedList(reqBytes.length).setAll(0, reqBytes);
+          respPtr = invokeBytes(reqPtr, reqBytes.length);
+          if (respPtr == ffi.nullptr) {
+            throw StateError('echo_bridge_invoke_bytes returned null');
+          }
+          final bodyLen = respPtr.cast<ffi.Uint32>().value;
+          respTotalLen = 4 + bodyLen;
+          final copy = Uint8List.fromList(respPtr.asTypedList(respTotalLen).sublist(4));
+          final respStr = utf8.decode(copy);
+          replyPort.send(<Object?>[true, respStr]);
+        } finally {
+          freeBytes(reqPtr, reqBytes.length);
+          if (respPtr != ffi.nullptr && respTotalLen > 0) {
+            freeBytes(respPtr, respTotalLen);
+          }
+        }
       } on Object catch (e) {
-        lastError = e;
+        replyPort.send(<Object?>[false, e.toString()]);
+      }
+    } else if (kind == 'read_chunk') {
+      final accountId = req[2]! as String;
+      final chunkRef = req[3]! as String;
+      try {
+        final accBytes = utf8.encode(accountId);
+        final chunkBytes = utf8.encode(chunkRef);
+        final accPtr = alloc(accBytes.length);
+        final chunkPtr = alloc(chunkBytes.length);
+        ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
+        var outTotal = 0;
+        try {
+          accPtr.asTypedList(accBytes.length).setAll(0, accBytes);
+          chunkPtr.asTypedList(chunkBytes.length).setAll(0, chunkBytes);
+          outPtr = readChunkBytes(accPtr, accBytes.length, chunkPtr, chunkBytes.length);
+          if (outPtr == ffi.nullptr) {
+            replyPort.send(<Object?>[true, Uint8List(0)]);
+          } else {
+            final len = outPtr.cast<ffi.Uint32>().value;
+            outTotal = 4 + len;
+            final data = Uint8List.fromList(outPtr.asTypedList(outTotal).sublist(4));
+            replyPort.send(<Object?>[true, data]);
+          }
+        } finally {
+          freeBytes(accPtr, accBytes.length);
+          freeBytes(chunkPtr, chunkBytes.length);
+          if (outPtr != ffi.nullptr && outTotal > 0) {
+            freeBytes(outPtr, outTotal);
+          }
+        }
+      } on Object catch (e) {
+        replyPort.send(<Object?>[false, e.toString()]);
       }
     }
-    throw StateError(
-      '无法加载原生核心库 libecho_bridge（已尝试 $candidates）。请先编译 Rust 动态库。错误：$lastError',
-    );
+  });
+}
+
+ffi.DynamicLibrary _openBridgeLibrary(
+  String? explicitPath, {
+  required String exeDir,
+  required String cwdPath,
+}) {
+  if (explicitPath != null && explicitPath.isNotEmpty) {
+    return ffi.DynamicLibrary.open(explicitPath);
   }
+  final candidates = <String>[];
+  if (Platform.isLinux) {
+    candidates.addAll([
+      '$exeDir/lib/libecho_bridge.so',
+      '$exeDir/libecho_bridge.so',
+      '$cwdPath/../../target/release/libecho_bridge.so',
+      '$cwdPath/target/release/libecho_bridge.so',
+      'libecho_bridge.so',
+    ]);
+  } else if (Platform.isWindows) {
+    candidates.addAll([
+      '$exeDir\\echo_bridge.dll',
+      '$cwdPath\\..\\..\\target\\release\\echo_bridge.dll',
+      'echo_bridge.dll',
+    ]);
+  } else if (Platform.isAndroid) {
+    candidates.add('libecho_bridge.so');
+  } else if (Platform.isMacOS) {
+    candidates.addAll(['$exeDir/../Frameworks/libecho_bridge.dylib', 'libecho_bridge.dylib']);
+  }
+
+  Object? lastError;
+  for (final path in candidates) {
+    try {
+      if (path.contains('/') || path.contains('\\')) {
+        if (!File(path).existsSync()) continue;
+      }
+      return ffi.DynamicLibrary.open(path);
+    } on Object catch (e) {
+      lastError = e;
+    }
+  }
+  throw StateError(
+    '无法加载原生核心库 libecho_bridge（已尝试 $candidates）。请先编译 Rust 动态库。错误：$lastError',
+  );
+}
+
+/// Production non-blocking `dart:ffi` adapter binding [EchoApi] to `libecho_bridge`
+/// via a dedicated background worker [Isolate].
+///
+/// Zero mock/demo data and zero UI-thread blocking: every OPAQUE handshake, Argon2id KDF,
+/// SQLCipher query, cascaded AEAD seal, and `EchoFrameV2` TCP RPC executes on the worker isolate.
+class RealEchoBridgeApi implements EchoApi {
+  RealEchoBridgeApi({String? bridgeLibraryPath, String? dataRootPath})
+      : _bridgeLibraryPath = (bridgeLibraryPath != null && bridgeLibraryPath.isNotEmpty)
+            ? bridgeLibraryPath
+            : null,
+        _dataRootPath = dataRootPath ?? _defaultDataRoot();
+
+  final String? _bridgeLibraryPath;
+  final String _dataRootPath;
+
+  Future<SendPort>? _workerPortFuture;
+  Isolate? _workerIsolate;
+  bool _disposed = false;
+
+  final _routeStream = StreamController<RouteStatusView>.broadcast();
 
   static String _defaultDataRoot() {
     final env = Platform.environment;
@@ -120,50 +244,62 @@ class RealEchoBridgeApi implements EchoApi {
     return '${Directory.systemTemp.path}/echo';
   }
 
-  void _initializeEngine(String dataRoot) {
-    final bytes = utf8.encode(dataRoot);
-    final ptr = _alloc(bytes.length);
-    if (ptr == ffi.nullptr) {
-      throw StateError('echo_bridge_alloc failed');
+  Future<SendPort> _ensureWorker() {
+    if (_disposed) {
+      return Future<SendPort>.error(StateError('RealEchoBridgeApi has been disposed'));
     }
+    return _workerPortFuture ??= _spawnWorker();
+  }
+
+  Future<SendPort> _spawnWorker() async {
+    final initPort = ReceivePort();
     try {
-      ptr.asTypedList(bytes.length).setAll(0, bytes);
-      final status = _initBytes(ptr, bytes.length);
-      if (status != 0) {
-        throw StateError('echo_bridge_init_bytes failed with EchoStatus=$status');
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      final cwdPath = Directory.current.path;
+      _workerIsolate = await Isolate.spawn<List<Object?>>(
+        _bridgeWorkerMain,
+        <Object?>[
+          initPort.sendPort,
+          _bridgeLibraryPath,
+          _dataRootPath,
+          exeDir,
+          cwdPath,
+        ],
+        debugName: 'echo-bridge-ffi-worker',
+      );
+      final response = await initPort.first as List<Object?>;
+      final ok = response[0]! as bool;
+      if (!ok) {
+        throw StateError((response[1] as String?) ?? 'Failed to initialize libecho_bridge worker');
       }
+      return response[1]! as SendPort;
+    } on Object {
+      _workerPortFuture = null;
+      _workerIsolate?.kill(priority: Isolate.immediate);
+      _workerIsolate = null;
+      rethrow;
     } finally {
-      _freeBytes(ptr, bytes.length);
+      initPort.close();
     }
   }
 
-  dynamic _invoke(Map<String, dynamic> payload) {
-    final reqBytes = utf8.encode(jsonEncode(payload));
-    final reqPtr = _alloc(reqBytes.length);
-    if (reqPtr == ffi.nullptr) {
-      throw StateError('echo_bridge_alloc returned null');
-    }
-    ffi.Pointer<ffi.Uint8> respPtr = ffi.nullptr;
-    var respTotalLen = 0;
+  Future<dynamic> _invoke(Map<String, dynamic> payload) async {
+    final sendPort = await _ensureWorker();
+    final replyPort = ReceivePort();
     try {
-      reqPtr.asTypedList(reqBytes.length).setAll(0, reqBytes);
-      respPtr = _invokeBytes(reqPtr, reqBytes.length);
-      if (respPtr == ffi.nullptr) {
-        throw StateError('echo_bridge_invoke_bytes returned null');
+      sendPort.send(<Object?>['invoke', replyPort.sendPort, jsonEncode(payload)]);
+      final response = await replyPort.first as List<Object?>;
+      final ok = response[0]! as bool;
+      if (!ok) {
+        throw StateError((response[1] as String?) ?? 'Rust bridge worker error');
       }
-      final bodyLen = respPtr.cast<ffi.Uint32>().value;
-      respTotalLen = 4 + bodyLen;
-      final copy = Uint8List.fromList(respPtr.asTypedList(respTotalLen).sublist(4));
-      final decoded = jsonDecode(utf8.decode(copy)) as Map<String, dynamic>;
+      final decoded = jsonDecode(response[1]! as String) as Map<String, dynamic>;
       if (decoded['ok'] != true) {
         throw StateError((decoded['error'] as String?) ?? 'Rust bridge error');
       }
       return decoded['data'];
     } finally {
-      _freeBytes(reqPtr, reqBytes.length);
-      if (respPtr != ffi.nullptr && respTotalLen > 0) {
-        _freeBytes(respPtr, respTotalLen);
-      }
+      replyPort.close();
     }
   }
 
@@ -241,7 +377,7 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<List<AccountSummary>> listKnownAccounts() async {
-    final data = _invoke({'op': 'list_known_accounts'}) as List<dynamic>;
+    final data = await _invoke({'op': 'list_known_accounts'}) as List<dynamic>;
     return data.cast<Map<String, dynamic>>().map(_parseAccount).toList();
   }
 
@@ -250,7 +386,7 @@ class RealEchoBridgeApi implements EchoApi {
     required String accountId,
     required String password,
   }) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'login_opaque',
       'account_id': accountId,
       'password': password,
@@ -265,7 +401,7 @@ class RealEchoBridgeApi implements EchoApi {
     required String password,
     String? emailOtp,
   }) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'register_account',
       'username': username,
       'node_host': nodeHost,
@@ -284,7 +420,7 @@ class RealEchoBridgeApi implements EchoApi {
     required String password,
     required String mnemonic24,
   }) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'recover_with_mnemonic',
       'account_id': accountId,
       'password': password,
@@ -295,24 +431,24 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<AccountSummary> pairWithQrUri(String qrUri) async {
-    final data = _invoke({'op': 'pair_with_qr_uri', 'qr_uri': qrUri}) as Map<String, dynamic>;
+    final data = await _invoke({'op': 'pair_with_qr_uri', 'qr_uri': qrUri}) as Map<String, dynamic>;
     return _parseAccount(data);
   }
 
   @override
   Future<void> logoutAccount(String accountId) async {
-    _invoke({'op': 'logout_account', 'account_id': accountId});
+    await _invoke({'op': 'logout_account', 'account_id': accountId});
   }
 
   @override
   Future<List<AccountSummary>> listAccounts() async {
-    final data = _invoke({'op': 'list_accounts'}) as List<dynamic>;
+    final data = await _invoke({'op': 'list_accounts'}) as List<dynamic>;
     return data.cast<Map<String, dynamic>>().map(_parseAccount).toList();
   }
 
   @override
   Future<List<ConversationSummary>> listConversations(String accountId) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'list_conversations',
       'account_id': accountId,
     }) as List<dynamic>;
@@ -326,7 +462,7 @@ class RealEchoBridgeApi implements EchoApi {
     required String title,
     required bool isGroup,
   }) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'create_conversation',
       'account_id': accountId,
       'peer_id': peerId,
@@ -338,7 +474,7 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<List<MessageView>> listMessages(String accountId, String conversationId) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'list_messages',
       'account_id': accountId,
       'conversation_id': conversationId,
@@ -348,7 +484,7 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<MessageView> sendText(String accountId, String conversationId, String text) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'send_text',
       'account_id': accountId,
       'conversation_id': conversationId,
@@ -359,7 +495,7 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<int> syncMessages(String accountId) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'sync_messages',
       'account_id': accountId,
     }) as Map<String, dynamic>;
@@ -373,7 +509,7 @@ class RealEchoBridgeApi implements EchoApi {
     MultiSelectPolicyView policy, {
     required bool dualSignedApproved,
   }) async {
-    _invoke({
+    await _invoke({
       'op': 'update_conversation_policy',
       'account_id': accountId,
       'conversation_id': conversationId,
@@ -389,13 +525,13 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<RouteStatusView> getRouteStatus() async {
-    final data = _invoke({'op': 'get_route_status'}) as Map<String, dynamic>;
+    final data = await _invoke({'op': 'get_route_status'}) as Map<String, dynamic>;
     return _parseRouteStatus(data);
   }
 
   @override
   Future<void> setTopologyPolicy(TopologyPolicyMode mode, {int maxHops = 4}) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'set_topology_policy',
       'mode': mode.name,
       'max_hops': maxHops,
@@ -405,62 +541,52 @@ class RealEchoBridgeApi implements EchoApi {
 
   @override
   Future<void> setPowerPolicy(PowerMeshPolicyTier tier) async {
-    _invoke({'op': 'set_power_policy', 'tier': tier.name});
+    await _invoke({'op': 'set_power_policy', 'tier': tier.name});
   }
 
   @override
   Future<List<DeviceSummary>> listDevices(String accountId) async {
-    final data = _invoke({'op': 'list_devices', 'account_id': accountId}) as List<dynamic>;
+    final data = await _invoke({'op': 'list_devices', 'account_id': accountId}) as List<dynamic>;
     return data.cast<Map<String, dynamic>>().map(_parseDevice).toList();
   }
 
   @override
   Future<void> revokeDevice(String accountId, String deviceId) async {
-    _invoke({'op': 'revoke_device', 'account_id': accountId, 'device_id': deviceId});
+    await _invoke({'op': 'revoke_device', 'account_id': accountId, 'device_id': deviceId});
   }
 
   @override
   Future<String> createQrPairingOffer(String accountId) async {
-    final data =
-        _invoke({'op': 'create_qr_pairing_offer', 'account_id': accountId}) as Map<String, dynamic>;
+    final data = await _invoke({'op': 'create_qr_pairing_offer', 'account_id': accountId})
+        as Map<String, dynamic>;
     return data['uri'] as String;
   }
 
   @override
   Future<Uint8List> readDecryptedChunk(String accountId, String chunkRef) async {
-    final accBytes = utf8.encode(accountId);
-    final chunkBytes = utf8.encode(chunkRef);
-    final accPtr = _alloc(accBytes.length);
-    final chunkPtr = _alloc(chunkBytes.length);
-    ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
-    var outTotal = 0;
+    final sendPort = await _ensureWorker();
+    final replyPort = ReceivePort();
     try {
-      accPtr.asTypedList(accBytes.length).setAll(0, accBytes);
-      chunkPtr.asTypedList(chunkBytes.length).setAll(0, chunkBytes);
-      outPtr = _readChunkBytes(accPtr, accBytes.length, chunkPtr, chunkBytes.length);
-      if (outPtr == ffi.nullptr) {
-        return Uint8List(0);
+      sendPort.send(<Object?>['read_chunk', replyPort.sendPort, accountId, chunkRef]);
+      final response = await replyPort.first as List<Object?>;
+      final ok = response[0]! as bool;
+      if (!ok) {
+        throw StateError((response[1] as String?) ?? 'readDecryptedChunk worker error');
       }
-      final len = outPtr.cast<ffi.Uint32>().value;
-      outTotal = 4 + len;
-      return Uint8List.fromList(outPtr.asTypedList(outTotal).sublist(4));
+      return response[1]! as Uint8List;
     } finally {
-      _freeBytes(accPtr, accBytes.length);
-      _freeBytes(chunkPtr, chunkBytes.length);
-      if (outPtr != ffi.nullptr && outTotal > 0) {
-        _freeBytes(outPtr, outTotal);
-      }
+      replyPort.close();
     }
   }
 
   @override
   Future<void> validateThemeJson(String rawJson) async {
-    _invoke({'op': 'validate_theme_json', 'raw_json': rawJson});
+    await _invoke({'op': 'validate_theme_json', 'raw_json': rawJson});
   }
 
   @override
   Future<String> invokeWasmModAction(String modId, String actionId) async {
-    final data = _invoke({
+    final data = await _invoke({
       'op': 'invoke_wasm_mod_action',
       'mod_id': modId,
       'action_id': actionId,
@@ -472,6 +598,15 @@ class RealEchoBridgeApi implements EchoApi {
   Stream<RouteStatusView> watchRouteStatus() => _routeStream.stream;
 
   void dispose() {
-    _routeStream.close();
+    _disposed = true;
+    final fut = _workerPortFuture;
+    if (fut != null) {
+      unawaited(
+        fut.then((port) => port.send(null)).catchError((_) {}),
+      );
+    }
+    _workerIsolate?.kill(priority: Isolate.beforeNextEvent);
+    _workerIsolate = null;
+    unawaited(_routeStream.close());
   }
 }
