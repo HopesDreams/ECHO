@@ -187,7 +187,8 @@ cargo build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net 
 nm -D target/release/libecho_storage.so | grep sqlite3_ || echo "OK: ZERO sqlite3_ symbols"
 
 # ---------- Linux 一键生产构建 ----------
-./scripts/build_linux.sh
+./scripts/build_linux.sh                             # 客户端 (6 个 Rust 动态库 + Flutter Release)
+./scripts/build_server.sh                            # 服务端 (默认 SQLite，可选 --mariadb-redis / --all-stores)
 
 # ---------- Flutter 客户端检查与测试 ----------
 cd apps/echo_flutter

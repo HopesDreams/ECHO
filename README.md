@@ -61,8 +61,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 ./scripts/build_linux.sh
 ./apps/echo_flutter/build/linux/x64/release/bundle/echo_flutter
 
-# 3. 本地运行服务端 (SQLite 档)
-cargo run --release -p echo-server -- --bind 127.0.0.1:7443 --db echo-server.db
+# 3. 一键构建并运行服务端 (默认 SQLite 档，支持 --mariadb-redis / --all-stores)
+./scripts/build_server.sh
+./target/release/echo-server --bind 127.0.0.1:7443 --db ./echo-server.db
 ```
 
 ---
