@@ -18,6 +18,14 @@ enum LiquidGlassPreset {
   vivid,
 }
 
+/// Pure local procedural chat wallpapers (zero external assets/URLs).
+enum ChatWallpaperKind {
+  none,
+  aurora,
+  grid,
+  mesh,
+}
+
 /// Persisted non-secret UI preferences (`PLAN.md` §11.2 allows UI preferences only;
 /// keys, tokens, mnemonics, and message plaintext are strictly forbidden here).
 @immutable
@@ -34,6 +42,11 @@ class UiPreferences {
     this.glassAlpha = 0.84,
     this.glassShowStroke = true,
     this.componentCornerRadius = 16.0,
+    this.chatWallpaper = ChatWallpaperKind.aurora,
+    this.sidebarWidth = 310.0,
+    this.autoLockMinutes = 0,
+    this.desktopNotificationsEnabled = true,
+    this.customFolders = const <String>[],
     this.localeCode,
     this.lastAccountHint,
   });
@@ -56,6 +69,14 @@ class UiPreferences {
       _ => LiquidGlassPreset.standard,
     };
 
+    final wallpaperStr = json['chatWallpaper'] as String? ?? 'aurora';
+    final wallpaper = switch (wallpaperStr) {
+      'none' => ChatWallpaperKind.none,
+      'grid' => ChatWallpaperKind.grid,
+      'mesh' => ChatWallpaperKind.mesh,
+      _ => ChatWallpaperKind.aurora,
+    };
+
     final seedRaw = json['seedColorHex'] as String? ?? '#4EA4F6';
     final seed = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(seedRaw) ? seedRaw : '#4EA4F6';
 
@@ -63,6 +84,14 @@ class UiPreferences {
     final glassAlpha = ((json['glassAlpha'] as num?)?.toDouble() ?? 0.84).clamp(0.35, 1.0);
     final cornerRadius =
         ((json['componentCornerRadius'] as num?)?.toDouble() ?? 16.0).clamp(8.0, 28.0);
+    final sidebarWidth = ((json['sidebarWidth'] as num?)?.toDouble() ?? 310.0).clamp(240.0, 420.0);
+    final autoLockMinutes = ((json['autoLockMinutes'] as num?)?.toInt() ?? 0).clamp(0, 120);
+    final customFolders = (json['customFolders'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
 
     return UiPreferences(
       fontScale: scale,
@@ -76,6 +105,11 @@ class UiPreferences {
       glassAlpha: glassAlpha,
       glassShowStroke: json['glassShowStroke'] as bool? ?? true,
       componentCornerRadius: cornerRadius,
+      chatWallpaper: wallpaper,
+      sidebarWidth: sidebarWidth,
+      autoLockMinutes: autoLockMinutes,
+      desktopNotificationsEnabled: json['desktopNotificationsEnabled'] as bool? ?? true,
+      customFolders: customFolders,
       localeCode: json['localeCode'] as String?,
       lastAccountHint: json['lastAccountHint'] as String?,
     );
@@ -114,6 +148,21 @@ class UiPreferences {
   /// Unified squircle/card component corner radius (`8..=28`).
   final double componentCornerRadius;
 
+  /// Pure local procedural chat canvas wallpaper.
+  final ChatWallpaperKind chatWallpaper;
+
+  /// Desktop conversation sidebar width (`240..=420`).
+  final double sidebarWidth;
+
+  /// Idle auto-lock timeout in minutes (`0` = disabled).
+  final int autoLockMinutes;
+
+  /// Desktop OS notification toggle when window is unfocused.
+  final bool desktopNotificationsEnabled;
+
+  /// User-defined conversation folder filter names.
+  final List<String> customFolders;
+
   /// Selected `.echolang.json` language code (`null` = follow system locale).
   final String? localeCode;
 
@@ -132,6 +181,11 @@ class UiPreferences {
         'glassAlpha': glassAlpha,
         'glassShowStroke': glassShowStroke,
         'componentCornerRadius': componentCornerRadius,
+        'chatWallpaper': chatWallpaper.name,
+        'sidebarWidth': sidebarWidth,
+        'autoLockMinutes': autoLockMinutes,
+        'desktopNotificationsEnabled': desktopNotificationsEnabled,
+        'customFolders': customFolders,
         'localeCode': localeCode,
         'lastAccountHint': lastAccountHint,
       };
@@ -149,6 +203,11 @@ class UiPreferences {
     double? glassAlpha,
     bool? glassShowStroke,
     double? componentCornerRadius,
+    ChatWallpaperKind? chatWallpaper,
+    double? sidebarWidth,
+    int? autoLockMinutes,
+    bool? desktopNotificationsEnabled,
+    List<String>? customFolders,
     String? localeCode,
     bool clearLocaleCode = false,
     String? lastAccountHint,
@@ -165,6 +224,12 @@ class UiPreferences {
       glassAlpha: glassAlpha ?? this.glassAlpha,
       glassShowStroke: glassShowStroke ?? this.glassShowStroke,
       componentCornerRadius: componentCornerRadius ?? this.componentCornerRadius,
+      chatWallpaper: chatWallpaper ?? this.chatWallpaper,
+      sidebarWidth: sidebarWidth ?? this.sidebarWidth,
+      autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
+      desktopNotificationsEnabled:
+          desktopNotificationsEnabled ?? this.desktopNotificationsEnabled,
+      customFolders: customFolders ?? this.customFolders,
       localeCode: clearLocaleCode ? null : (localeCode ?? this.localeCode),
       lastAccountHint: lastAccountHint ?? this.lastAccountHint,
     );

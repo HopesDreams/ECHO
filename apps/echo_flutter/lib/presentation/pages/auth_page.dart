@@ -324,12 +324,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         ],
         MiuixTextField(
           controller: _loginIdCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.accountIdLabel'),
           singleLine: true,
         ),
         const SizedBox(height: 12),
         MiuixTextField(
           controller: _loginPassCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.passwordLoginLabel'),
           obscureText: true,
           singleLine: true,
@@ -358,18 +360,21 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       children: [
         MiuixTextField(
           controller: _regUserCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.usernameLabel'),
           singleLine: true,
         ),
         const SizedBox(height: 12),
         MiuixTextField(
           controller: _regHostCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.nodeHostLabel'),
           singleLine: true,
         ),
         const SizedBox(height: 12),
         MiuixTextField(
           controller: _regPassCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.passwordRegLabel'),
           obscureText: true,
           singleLine: true,
@@ -377,6 +382,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         const SizedBox(height: 12),
         MiuixTextField(
           controller: _regPassConfirmCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.passwordConfirmLabel'),
           obscureText: true,
           singleLine: true,
@@ -392,7 +398,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
           const SizedBox(height: 8),
           MiuixTextField(
             controller: _regOtpCtrl,
-            label: s.t('auth.emailOtpLabel'),
+            useLabelAsPlaceholder: true,
+          label: s.t('auth.emailOtpLabel'),
             singleLine: true,
           ),
         ],
@@ -417,6 +424,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         const SizedBox(height: 8),
         MiuixTextField(
           controller: _qrUriCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.qrUriLabel'),
           singleLine: true,
         ),
@@ -435,12 +443,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         const SizedBox(height: 8),
         MiuixTextField(
           controller: _recIdCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.accountIdLabel'),
           singleLine: true,
         ),
         const SizedBox(height: 8),
         MiuixTextField(
           controller: _recPassCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.passwordPlainLabel'),
           obscureText: true,
           singleLine: true,
@@ -448,6 +458,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         const SizedBox(height: 8),
         MiuixTextField(
           controller: _recMnemonicCtrl,
+          useLabelAsPlaceholder: true,
           label: s.t('auth.mnemonicLabel'),
           minLines: 2,
           maxLines: 4,

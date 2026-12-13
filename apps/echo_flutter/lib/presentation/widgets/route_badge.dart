@@ -40,7 +40,11 @@ class RouteStatusBadge extends StatelessWidget {
           border: Border.all(color: c.withValues(alpha: 0.45)),
         ),
         child: MiuixText(
-          '${status.badgeLabel} · ${status.rttMs}ms',
+          status.badgeKind == LinkBadgeKind.direct && status.hopCount == 0
+              ? '本地加密金库'
+              : status.badgeKind == LinkBadgeKind.offlineMailbox || status.rttMs <= 0
+                  ? status.badgeLabel
+                  : '${status.badgeLabel} · ${status.rttMs}ms',
           style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),

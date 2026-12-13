@@ -393,6 +393,7 @@ class _MiuixSliderState extends State<MiuixSlider>
                 : null,
             onHorizontalDragEnd: enabled ? (_) => _onDragEnd() : null,
             child: SizedBox(
+              width: double.infinity,
               height: widget.height,
               child: AnimatedBuilder(
                 animation: _repaint,

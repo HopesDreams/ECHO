@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,7 +11,10 @@ import 'package:echo_flutter/application/providers.dart';
 import 'package:echo_flutter/infrastructure/i18n/lang_pack_store.dart';
 import 'package:echo_flutter/infrastructure/preferences/ui_prefs_store.dart';
 import 'package:echo_flutter/main.dart';
+import 'package:echo_flutter/presentation/pages/settings_page.dart';
 import 'package:echo_flutter/presentation/theme/echo_theme_tokens.dart';
+import 'package:echo_flutter/presentation/widgets/call_overlay_bar.dart';
+import 'package:echo_flutter/presentation/widgets/markdown_message_body.dart';
 import 'package:echo_flutter/presentation/widgets/wasm_card_renderer.dart';
 
 void main() {
@@ -152,6 +157,11 @@ void main() {
         glassAlpha: 0.72,
         glassShowStroke: false,
         componentCornerRadius: 22.0,
+        chatWallpaper: ChatWallpaperKind.mesh,
+        sidebarWidth: 368.0,
+        autoLockMinutes: 15,
+        desktopNotificationsEnabled: false,
+        customFolders: ['Work', 'Lab'],
         localeCode: 'en-US',
         lastAccountHint: 'neo@echo.example.org',
       );
@@ -168,6 +178,11 @@ void main() {
       expect(reloaded.glassAlpha, closeTo(0.72, 0.01));
       expect(reloaded.glassShowStroke, isFalse);
       expect(reloaded.componentCornerRadius, closeTo(22.0, 0.01));
+      expect(reloaded.chatWallpaper, ChatWallpaperKind.mesh);
+      expect(reloaded.sidebarWidth, closeTo(368.0, 0.01));
+      expect(reloaded.autoLockMinutes, 15);
+      expect(reloaded.desktopNotificationsEnabled, isFalse);
+      expect(reloaded.customFolders, ['Work', 'Lab']);
       expect(reloaded.localeCode, 'en-US');
       expect(reloaded.lastAccountHint, 'neo@echo.example.org');
     });
@@ -276,6 +291,179 @@ void main() {
       await tester.tap(find.text('注册'));
       await tester.pumpAndSettle();
       expect(find.text('注册账号并生成 24 词助记词'), findsOneWidget);
+    });
+
+    testWidgets('SettingsPage renders transparent category sidebar and switches categories', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1024, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final tokens = EchoThemeTokens.midnightOuroboros();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            initialUiPrefsProvider.overrideWithValue(
+              const UiPreferences(localeCode: 'zh-CN', liquidGlassEnabled: true),
+            ),
+          ],
+          child: MiuixTheme(
+            data: MiuixThemeData.dark(colors: tokens.toMiuixColors()),
+            child: const MaterialApp(
+              home: Material(
+                type: MaterialType.transparency,
+                child: SettingsPage(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('多语言'), findsOneWidget);
+      expect(find.text('组件效果'), findsOneWidget);
+      expect(find.text('字体显示'), findsOneWidget);
+      expect(find.text('多语言与热加载语言包 (.echolang.json)'), findsOneWidget);
+
+      await tester.tap(find.text('字体显示'));
+      await tester.pumpAndSettle();
+      expect(find.text('字体与显示（自动持久化保存）'), findsOneWidget);
+
+      // Verify MiuixSlider has full non-zero interactive width and font preset buttons adjust scale
+      final sliderSize = tester.getSize(find.byType(MiuixSlider));
+      expect(sliderSize.width, greaterThan(100));
+      await tester.tap(find.text('115%'));
+      await tester.pumpAndSettle();
+      expect(find.text('全局字体缩放：115%'), findsOneWidget);
+    });
+
+    testWidgets('MiuixTextField hides placeholder label immediately when text is entered', (
+      tester,
+    ) async {
+      final ctrl = TextEditingController();
+      addTearDown(ctrl.dispose);
+      final tokens = EchoThemeTokens.midnightOuroboros();
+      await tester.pumpWidget(
+        MiuixTheme(
+          data: MiuixThemeData.dark(colors: tokens.toMiuixColors()),
+          child: MaterialApp(
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: MiuixTextField(
+                  controller: ctrl,
+                  label: '输入加密消息',
+                  useLabelAsPlaceholder: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('输入加密消息'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '你好 ECHO');
+      await tester.pumpAndSettle();
+      expect(find.text('输入加密消息'), findsNothing);
+      expect(find.text('你好 ECHO'), findsOneWidget);
+    });
+
+    test('all i18n keys referenced across lib/ exist in builtInZhCn and builtInEnUs', () {
+      final zhKeys = LangPackStore.builtInZhCn.strings.keys.toSet();
+      final enKeys = LangPackStore.builtInEnUs.strings.keys.toSet();
+      final pattern = RegExp(r"(?:\bs|strings|widget\.strings|updatedStrings)\.t\(\s*'([^']+)'");
+      final missing = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is File && entity.path.endsWith('.dart')) {
+          final content = entity.readAsStringSync();
+          for (final match in pattern.allMatches(content)) {
+            final key = match.group(1)!;
+            if (!zhKeys.contains(key) || !enKeys.contains(key)) {
+              missing.add('$key (${entity.path})');
+            }
+          }
+        }
+      }
+      expect(missing, isEmpty);
+    });
+
+    testWidgets('MarkdownMessageBody renders fenced code blocks and inline formatting offline', (
+      tester,
+    ) async {
+      var copied = false;
+      final tokens = EchoThemeTokens.midnightOuroboros();
+      await tester.pumpWidget(
+        MiuixTheme(
+          data: MiuixThemeData.dark(colors: tokens.toMiuixColors()),
+          child: MaterialApp(
+            home: Scaffold(
+              body: MarkdownMessageBody(
+                text: 'Check **bold** and `inline`:\n```rust\nfn main() {}\n```',
+                isOutgoing: false,
+                tokens: tokens,
+                copyCodeLabel: '复制代码',
+                onCopied: () => copied = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('rust'), findsOneWidget);
+      expect(find.text('fn main() {}'), findsOneWidget);
+      expect(find.text('复制代码'), findsOneWidget);
+
+      await tester.tap(find.text('复制代码'));
+      await tester.pump();
+      expect(copied, isTrue);
+    });
+
+    testWidgets('CallOverlayBar renders plain-text 4-word SFrame SAS and controls', (
+      tester,
+    ) async {
+      var hungUp = false;
+      final tokens = EchoThemeTokens.midnightOuroboros();
+      final strings = LangPackStore.resolve(
+        packs: const [LangPackStore.builtInZhCn, LangPackStore.builtInEnUs],
+        preferredCode: 'zh-CN',
+        systemLanguageTag: 'zh-CN',
+      );
+      await tester.pumpWidget(
+        MiuixTheme(
+          data: MiuixThemeData.dark(colors: tokens.toMiuixColors()),
+          child: MaterialApp(
+            home: Scaffold(
+              body: CallOverlayBar(
+                call: ActiveCallView(
+                  callId: 'call-1',
+                  conversationId: 'dm-1',
+                  peerId: 'bob@127.0.0.1:7443',
+                  videoEnabled: true,
+                  state: 'active',
+                  sasWords: const ['ORBIT', 'PULSE', 'PRISM', 'AEGIS'],
+                  audioCodec: 'opus',
+                  videoCodec: 'av1',
+                  startedAtMs: DateTime.now().millisecondsSinceEpoch,
+                  sframeFramesVerified: 3,
+                ),
+                prefs: const UiPreferences(),
+                tokens: tokens,
+                strings: strings,
+                onAnswer: () {},
+                onHangup: () => hungUp = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('ORBIT · PULSE · PRISM · AEGIS'), findsOneWidget);
+      await tester.tap(find.text('挂断'));
+      await tester.pump();
+      expect(hungUp, isTrue);
     });
   });
 }

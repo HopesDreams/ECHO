@@ -17,13 +17,13 @@ flowchart LR
 
 ## 核心特性
 
-- **纯 Flutter 跨平台客户端**：Impeller 自绘纯文字界面 + `flutter_miuix` HyperOS 4 组件（支持可持久化调节的液体玻璃材质、模糊半径、不透明度、组件圆角、字体缩放与 Monet 主题配色），通过 `dart:ffi` 同进程直连 Rust `libecho_bridge`；Dart 层不持有任何密钥或令牌。
-- **多选题式自由组合加密**：在 **KEM 密钥协商、数字签名、对称 AEAD、密钥派生 KDF** 四个维度中，均可像做多选题一样**任意勾选 $1 \sim 4$ 种算法**（$N$ 路并联 KEM 锁、全票通过多签、多层洋葱套娃 AEAD、链式混合 KDF），预设仅作为快捷打勾模板；单聊支持多路 **PQXDH + SPQR 棘轮**，群聊支持 **PQ-MLS**。
+- **纯 Flutter 跨平台客户端**：Impeller 自绘纯文字界面 + `flutter_miuix` HyperOS 4 组件（可持久化调节液体玻璃材质、模糊半径、不透明度、组件圆角、本地程序化聊天壁纸、可拖拽侧栏宽度、字体缩放与 Monet 主题配色，以及透明分类侧栏设置页），通过后台 Worker `Isolate` + `dart:ffi` 同进程非阻塞直连 Rust `libecho_bridge`；Dart 层不持有任何密钥或令牌。
+- **多选题式自由组合加密**：在 **KEM 密钥协商、数字签名、对称 AEAD、密钥派生 KDF** 四个维度中，均可像做多选题一样**任意勾选 $1 \sim 4$ 种算法**（$N$ 路并联 KEM 锁、全票通过多签、多层洋葱套娃 AEAD、链式混合 KDF），预设仅作为快捷打勾模板；单聊支持多路 **PQXDH + SPQR 棘轮**，群聊支持 **PQ-MLS**，并在会话详情面板内提供双方一致的抗量子安全指纹（Safety Number / SAS）核验与阅后即焚（Disappearing TTL）。
 - **零知识多设备账号**：`uid@node_host` 联邦 ID、**OPAQUE** 零知识口令认证、24 词 BIP-39 助记词恢复、扫码授权新设备、本地每账号独立 **SQLCipher** 加密金库、远程吊销。
 - **服务端持久化双档**：个人 / 小团队用 **SQLite**（WAL + 群体提交）单文件零运维；社区 / 机构用 **MariaDB + Redis** 多实例横向扩展（独立无持久化热库）。数据库中不存在明文密码、可爆破口令哈希、明文邮箱或聊天内容。
 - **自适应覆盖网路由**：借鉴以太网交换 + IP 路由的分层思想，按网络环境自动选择 **直连 / 网状多跳 / 树状 / 网树混合** 拓扑；NAT 打洞、心跳保活、四档电源协作策略、Sealed-Sender 幂等离线信箱兜底。
 - **原生动态库安全隔离**：`libecho_bridge` 入口 + 3 个常驻库（`libecho_crypto` / `libecho_storage` / `libecho_net`）+ 2 个懒加载库（`libecho_av` / `libecho_wasm_runtime`），私钥永不离开加密库地址空间。
-- **现代体验与扩展生态**：多账号、会话文件夹、虚拟化气泡流、本地密文 FTS5 全文检索、`.echotheme.json` 主题热切换、`wasmtime` WIT 沙箱模组（白名单原生 Widget 渲染）。
+- **现代体验与扩展生态**：多账号一键切换、会话文件夹分组、去重/置顶/静音/重命名/草稿/未读徽章/永久删除、服务端 `MailboxWait` 实时推送与已读回执/正在输入/桌面系统通知、日期分割线与连续气泡分组、引用回复/置顶消息/转发/双向 E2EE 编辑与墓碑撤回、端到端加密大文件分片传输（最高 32 MiB + 原生文件选择器 + 剪贴板截图粘贴 + 解密另存为 + 图片灯箱）、PQ-MLS 群成员与纪元管理面板、`libecho_av` SFrame 加密音视频通话（纯文字 4 词 SAS 核验）、纯离线 Markdown 与代码块一键复制、本地密文 SQLCipher FTS5 全局检索（`Ctrl+K`）、闲置自动锁屏 + `.echobak` 加密金库备份 + 本地安全审计日志、`.echotheme.json` 主题与 `.echolang.json` 热加载多语言、`wasmtime`/能力沙箱 WASM 模组管理与加密投票卡片。
 
 ---
 

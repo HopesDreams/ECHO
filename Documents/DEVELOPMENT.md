@@ -104,9 +104,9 @@ flowchart LR
     F -->|"Rust 改动需重新编译动态库"| A
 ```
 
-- **直连生产核心**：客户端默认且唯一通过 `dart:ffi` 加载 `libecho_bridge`（移除 Mock/演示账号），启动后由真实 OPAQUE 零知识认证解锁每账号独立 SQLCipher 数据库。
-- **UI 偏好持久化**：字体缩放、明暗模式、Monet 种子色、自定义 `.echotheme.json`、语言偏好（`localeCode`）与 HyperOS 4 液体玻璃参数（开关 / 预设 / 模糊半径 / 不透明度 / 描边 / 圆角）持久化到 `~/.config/echo/ui_prefs.json`（严格不包含密钥、令牌或聊天明文）。
-- **运行时热加载多语言（`.echolang.json`）**：放弃需重新编译的静态 ARB，内置 `zh-CN` / `en-US` 字典并通过 `Directory.watch()` 实时监听 `~/.config/echo/langs/*.echolang.json`（Windows `%APPDATA%\echo\langs\`）；支持外部语言包新增语种或局部覆盖内置文案、自动回退链（`当前包 -> fallback -> zh-CN -> key`），并可在设置页导出模板或粘贴 JSON 即刻生效。
+- **直连生产核心与非阻塞 Worker Isolate**：客户端默认且唯一通过独立后台 Dart Worker `Isolate` + `dart:ffi` 加载 `libecho_bridge`（零 Mock/演示账号），所有 OPAQUE 认证、SQLCipher 读写、PQC 加解密、加密附件分片（`EchoFrameV2` `FileChunk`）与 `echo-server` 实时同步均不在 UI 主线程阻塞；Linux Wayland 桌面在检测到 XWayland `DISPLAY` 时由 `linux/runner/main.cc` 自动启用 `GDK_BACKEND=x11`（可由 `ECHO_FORCE_WAYLAND=1` 覆写）规避 Flutter 3.50 GTK/EGL 死锁。
+- **UI 偏好持久化**：字体缩放、明暗模式、Monet 种子色、自定义 `.echotheme.json`、语言偏好（`localeCode`）、本地程序化聊天壁纸（`chatWallpaper`）、桌面会话栏宽度（`sidebarWidth`）与 HyperOS 4 液体玻璃参数（开关 / 预设 / 模糊半径 / 不透明度 / 描边 / 圆角）持久化到 `~/.config/echo/ui_prefs.json`（严格不包含密钥、令牌或聊天明文）。
+- **运行时热加载多语言（`.echolang.json`）**：放弃需重新编译的静态 ARB，内置 `zh-CN` / `en-US` 字典（单元单测保证 100% Key 对齐）并通过 `Directory.watch()` 实时监听 `~/.config/echo/langs/*.echolang.json`（Windows `%APPDATA%\echo\langs\`）；支持外部语言包新增语种或局部覆盖内置文案、自动回退链（`当前包 -> fallback -> zh-CN -> key`），并可在设置页导出模板或粘贴 JSON 即刻生效。
 
 ### 3.2 服务端存储开发
 
@@ -213,10 +213,10 @@ sudo scripts/netsim/run_all.sh                       # netns 网络仿真 (CI �
 | 工作包 | 状态 | 模块 | 关键交付 |
 | :--- | :--- | :--- | :--- |
 | `WP-0` ~ `WP-6`（Rust 核心） | ✅ 已就绪 | Rust 底座 | 契约 / 加密基础 / 存储 / 网络传输 / 服务端基础 / 群聊 / 通话 / 模组宿主 |
-| `WP-7A` | ✅ 已完成 | `crates/echo-bridge` | 生产级 `ProductionEngine`（OPAQUE / BIP-39 / SQLCipher）、零依赖 `dart:ffi` C-ABI、`127.0.0.1` 256-bit 一次性令牌 HTTP Range 回环流、主题校验 |
-| `WP-7B` | ✅ 已完成 | `apps/echo_flutter` | `flutter_miuix` 纯文字自适应 UI、认证页（登录/注册/24 词助记词/恢复）、设置页（字体缩放/主题色/HyperOS 4 液体玻璃参数持久化）、四维多选加密答题卡、拓扑状态与设备管理 |
-| `WP-7C` | ✅ 已完成 | 平台集成 | Android 前台保活服务 (`EchoForegroundService`) / `FLAG_SECURE` / Linux & Windows 原生动态库打包钩子与 `scripts/build_linux.sh` |
-| `WP-7D` | ✅ 已完成 | 主题与模组渲染 | `EchoThemeTokens` (`.echotheme.json` 严格校验与 `MiuixColors` 映射) + `EchoGlassSurface` 液体玻璃组件 + WASM Widget 白名单卡片渲染器 |
+| `WP-7A` | ✅ 已完成 | `crates/echo-bridge` | 生产级 `ProductionEngine`（OPAQUE / BIP-39 / SQLCipher / `ECI3` 32 MiB 大文件分片、双向编辑与墓碑撤回、已读回执、正在输入、转发、PQ-MLS 群成员/纪元/公告、SFrame 加密通话、WASM 沙箱模组、`.echobak` 加密备份与安全审计、实时 `MailboxWait` 推送同步）、零依赖 `dart:ffi` C-ABI、`127.0.0.1` 256-bit 一次性令牌 HTTP Range 回环流、主题校验 |
+| `WP-7B` | ✅ 已完成 | `apps/echo_flutter` | 模块化 `flutter_miuix` 纯文字旗舰自适应 UI：认证页、拆分为 `ChatSidebar` / `ChatStage` / `ConversationDetailPanel` / `CallOverlayBar` / `GlobalSearchDialog` 的主界面（多账号切换、会话文件夹、草稿、静音、置顶消息、双向编辑/撤回/转发、原生文件选择器与剪贴板截图粘贴、加密大文件另存为、PQ-MLS 群管理、SFrame 通话浮层、全局 FTS5 搜索、桌面快捷键与系统通知）、`WasmModsPage` 模组中心、透明分类侧栏设置页（含隐私与自动锁屏、`.echobak` 加密备份、安全审计日志）、四维多选加密答题卡、拓扑与设备管理 |
+| `WP-7C` | ✅ 已完成 | 平台集成 | Android 前台保活服务 (`EchoForegroundService`) / `FLAG_SECURE` / Linux Wayland→XWayland 死锁保护 (`linux/runner/main.cc`) / Linux & Windows 原生动态库打包钩子与 `scripts/build_linux.sh` |
+| `WP-7D` | ✅ 已完成 | 主题、壁纸与模组渲染 | `EchoThemeTokens` (`.echotheme.json` 严格校验与 `MiuixColors` 映射) + 单 Pass GPU `EchoGlassSurface` 液体玻璃组件 + 纯本地程序化 `ChatWallpaperLayer` + 离线 `MarkdownMessageBody` + `AttachmentBubble` + WASM Widget 白名单卡片渲染器 |
 | `WP-8A` | ✅ 已完成 | `echo-server/src/store` | `ServerStore` / `HotStore` trait + SQLite WAL 1W+NR 群体提交（含分项 `alg_id` PreKey 原子取用与 `0600` 权限） |
 | `WP-8B` | ✅ 已完成 | 同上 | MariaDB (`migrations/mariadb/`) + Redis（独立无持久化 ephemeral 强校验与跨实例吊销 Pub/Sub） |
 | `WP-8C` | ✅ 已完成 | 运维 | `echo-server store migrate`（dry-run / BLAKE3 校验 / 增量追平）、`VACUUM INTO` 备份、`deploy/` Compose 模板 |

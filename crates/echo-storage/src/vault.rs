@@ -78,6 +78,21 @@ enum WriteOp {
         now_ms: i64,
         ack: mpsc::SyncSender<Result<usize, StorageError>>,
     },
+    DeleteConversation {
+        conversation_id: String,
+        ack: mpsc::SyncSender<Result<usize, StorageError>>,
+    },
+    ReassignConversation {
+        from_conversation_id: String,
+        to_conversation_id: String,
+        ack: mpsc::SyncSender<Result<usize, StorageError>>,
+    },
+    UpdateMessageBody {
+        conversation_id: String,
+        msg_id: String,
+        new_body: String,
+        ack: mpsc::SyncSender<Result<bool, StorageError>>,
+    },
     Shutdown,
 }
 
@@ -184,6 +199,56 @@ impl SqlCipherVault {
         let (ack_tx, ack_rx) = mpsc::sync_channel(1);
         self.writer_tx
             .send(WriteOp::PurgeExpired { now_ms, ack: ack_tx })
+            .map_err(|_| StorageError::InvalidHandle)?;
+        ack_rx.recv().map_err(|_| StorageError::InvalidHandle)?
+    }
+
+    /// Permanently deletes all local messages belonging to `conversation_id` (triggering FTS5
+    /// index cleanup and SQLCipher `secure_delete`).
+    pub fn delete_conversation_messages(&self, conversation_id: &str) -> Result<usize, StorageError> {
+        let (ack_tx, ack_rx) = mpsc::sync_channel(1);
+        self.writer_tx
+            .send(WriteOp::DeleteConversation {
+                conversation_id: conversation_id.to_owned(),
+                ack: ack_tx,
+            })
+            .map_err(|_| StorageError::InvalidHandle)?;
+        ack_rx.recv().map_err(|_| StorageError::InvalidHandle)?
+    }
+
+    /// Merges all messages from a duplicate `from_conversation_id` into `to_conversation_id`,
+    /// ignoring any duplicate `msg_id` rows and removing leftover duplicates.
+    pub fn reassign_conversation_messages(
+        &self,
+        from_conversation_id: &str,
+        to_conversation_id: &str,
+    ) -> Result<usize, StorageError> {
+        let (ack_tx, ack_rx) = mpsc::sync_channel(1);
+        self.writer_tx
+            .send(WriteOp::ReassignConversation {
+                from_conversation_id: from_conversation_id.to_owned(),
+                to_conversation_id: to_conversation_id.to_owned(),
+                ack: ack_tx,
+            })
+            .map_err(|_| StorageError::InvalidHandle)?;
+        ack_rx.recv().map_err(|_| StorageError::InvalidHandle)?
+    }
+
+    /// Updates a stored message's plaintext body in SQLCipher (and refreshes FTS5 index via trigger).
+    pub fn update_message_body(
+        &self,
+        conversation_id: &str,
+        msg_id: &str,
+        new_body: &str,
+    ) -> Result<bool, StorageError> {
+        let (ack_tx, ack_rx) = mpsc::sync_channel(1);
+        self.writer_tx
+            .send(WriteOp::UpdateMessageBody {
+                conversation_id: conversation_id.to_owned(),
+                msg_id: msg_id.to_owned(),
+                new_body: new_body.to_owned(),
+                ack: ack_tx,
+            })
             .map_err(|_| StorageError::InvalidHandle)?;
         ack_rx.recv().map_err(|_| StorageError::InvalidHandle)?
     }
@@ -357,6 +422,11 @@ fn init_schema(conn: &Connection) -> Result<(), StorageError> {
 
         CREATE TRIGGER IF NOT EXISTS messages_ad AFTER DELETE ON messages BEGIN
             INSERT INTO messages_fts(messages_fts, rowid, body) VALUES ('delete', old.id, old.body);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE OF body ON messages BEGIN
+            INSERT INTO messages_fts(messages_fts, rowid, body) VALUES ('delete', old.id, old.body);
+            INSERT INTO messages_fts(rowid, body) VALUES (new.id, new.body);
         END;",
     )?;
     Ok(())
@@ -420,6 +490,15 @@ fn execute_batch(conn: &mut Connection, batch: &mut Vec<WriteOp>) {
                     WriteOp::PurgeExpired { ack, .. } => {
                         let _ = ack.send(Err(StorageError::InvalidArg(err_msg)));
                     }
+                    WriteOp::DeleteConversation { ack, .. } => {
+                        let _ = ack.send(Err(StorageError::InvalidArg(err_msg)));
+                    }
+                    WriteOp::ReassignConversation { ack, .. } => {
+                        let _ = ack.send(Err(StorageError::InvalidArg(err_msg)));
+                    }
+                    WriteOp::UpdateMessageBody { ack, .. } => {
+                        let _ = ack.send(Err(StorageError::InvalidArg(err_msg)));
+                    }
                     WriteOp::Shutdown => {}
                 }
             }
@@ -480,6 +559,57 @@ fn execute_batch(conn: &mut Connection, batch: &mut Vec<WriteOp>) {
             }
             WriteOp::PurgeExpired { now_ms, ack } => {
                 let res = purge_expired_in_tx(&tx, now_ms);
+                results.push(Box::new(move || {
+                    let _ = ack.send(res);
+                }));
+            }
+            WriteOp::DeleteConversation {
+                conversation_id,
+                ack,
+            } => {
+                let res = tx
+                    .execute(
+                        "DELETE FROM messages WHERE conversation_id = ?1",
+                        params![conversation_id],
+                    )
+                    .map_err(StorageError::from);
+                results.push(Box::new(move || {
+                    let _ = ack.send(res);
+                }));
+            }
+            WriteOp::ReassignConversation {
+                from_conversation_id,
+                to_conversation_id,
+                ack,
+            } => {
+                let res = (|| -> Result<usize, StorageError> {
+                    let moved = tx.execute(
+                        "UPDATE OR IGNORE messages SET conversation_id = ?1 WHERE conversation_id = ?2",
+                        params![to_conversation_id, from_conversation_id],
+                    )?;
+                    let _ = tx.execute(
+                        "DELETE FROM messages WHERE conversation_id = ?1",
+                        params![from_conversation_id],
+                    )?;
+                    Ok(moved)
+                })();
+                results.push(Box::new(move || {
+                    let _ = ack.send(res);
+                }));
+            }
+            WriteOp::UpdateMessageBody {
+                conversation_id,
+                msg_id,
+                new_body,
+                ack,
+            } => {
+                let res = tx
+                    .execute(
+                        "UPDATE messages SET body = ?1 WHERE conversation_id = ?2 AND msg_id = ?3",
+                        params![new_body, conversation_id, msg_id],
+                    )
+                    .map(|changed| changed > 0)
+                    .map_err(StorageError::from);
                 results.push(Box::new(move || {
                     let _ = ack.send(res);
                 }));

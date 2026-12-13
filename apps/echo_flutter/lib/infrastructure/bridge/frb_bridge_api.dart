@@ -311,7 +311,7 @@ class RealEchoBridgeApi implements EchoApi {
       );
 
   RouteStatusView _parseRouteStatus(Map<String, dynamic> m) {
-    final badgeStr = m['badge_kind'] as String? ?? 'direct';
+    final badgeStr = m['badge_kind'] as String? ?? 'homeRelay';
     final badge = switch (badgeStr) {
       'mesh' => LinkBadgeKind.mesh,
       'tree' => LinkBadgeKind.tree,
@@ -322,14 +322,14 @@ class RealEchoBridgeApi implements EchoApi {
     };
     return RouteStatusView(
       badgeKind: badge,
-      hopCount: (m['hop_count'] as num?)?.toInt() ?? 1,
-      rttMs: (m['rtt_ms'] as num?)?.toInt() ?? 12,
+      hopCount: (m['hop_count'] as num?)?.toInt() ?? 0,
+      rttMs: (m['rtt_ms'] as num?)?.toInt() ?? 0,
       pathHops: (m['path_hops'] as List<dynamic>? ?? const []).cast<String>(),
       natType: m['nat_type'] as String? ?? 'Unknown',
       ipv6Available: m['ipv6_available'] as bool? ?? false,
-      clusterId: m['cluster_id'] as String? ?? 'local-cluster',
+      clusterId: m['cluster_id'] as String? ?? 'unconnected',
       isClusterGateway: m['is_cluster_gateway'] as bool? ?? false,
-      treeRole: m['tree_role'] as String? ?? '直连节点',
+      treeRole: m['tree_role'] as String? ?? '归属节点密文中继',
       forwardedBytes: (m['forwarded_bytes'] as num?)?.toInt() ?? 0,
     );
   }
@@ -343,12 +343,22 @@ class RealEchoBridgeApi implements EchoApi {
 
   ConversationSummary _parseConversation(Map<String, dynamic> m) => ConversationSummary(
         id: m['id'] as String,
+        peerId: m['peer_id'] as String? ?? '',
         title: m['title'] as String,
         folder: m['folder'] as String,
         isGroup: m['is_group'] as bool,
         lastPreview: m['last_preview'] as String,
+        lastMessageAtMs: (m['last_message_at_ms'] as num?)?.toInt() ?? 0,
         unreadCount: (m['unread_count'] as num?)?.toInt() ?? 0,
         pinned: m['pinned'] as bool? ?? false,
+        muted: m['muted'] as bool? ?? false,
+        draftText: m['draft_text'] as String? ?? '',
+        pinnedMsgId: m['pinned_msg_id'] as String?,
+        disappearingTtlSecs: (m['disappearing_ttl_secs'] as num?)?.toInt() ?? 0,
+        peerTyping: m['peer_typing'] as bool? ?? false,
+        groupEpoch: (m['group_epoch'] as num?)?.toInt() ?? 0,
+        groupMemberCount: (m['group_member_count'] as num?)?.toInt() ?? 0,
+        groupAnnouncement: m['group_announcement'] as String? ?? '',
         routeStatus: _parseRouteStatus(m['route_status'] as Map<String, dynamic>),
         cryptoPolicy: _parsePolicy(m['crypto_policy'] as Map<String, dynamic>),
       );
@@ -363,6 +373,65 @@ class RealEchoBridgeApi implements EchoApi {
         sentAtMs: (m['sent_at_ms'] as num).toInt(),
         delivered: m['delivered'] as bool? ?? true,
         isSystemAlert: m['is_system_alert'] as bool? ?? false,
+        expiresAtMs: (m['expires_at_ms'] as num?)?.toInt(),
+        attachmentRef: m['attachment_ref'] as String?,
+        attachmentName: m['attachment_name'] as String?,
+        attachmentMime: m['attachment_mime'] as String?,
+        attachmentSize: (m['attachment_size'] as num?)?.toInt(),
+        replyToMsgId: m['reply_to_msg_id'] as String?,
+        replyToPreview: m['reply_to_preview'] as String?,
+        editedAtMs: (m['edited_at_ms'] as num?)?.toInt(),
+        readAtMs: (m['read_at_ms'] as num?)?.toInt(),
+        wasmCardJson: m['wasm_card_json'] as String?,
+        wasmModId: m['wasm_mod_id'] as String?,
+        forwardedFrom: m['forwarded_from'] as String?,
+      );
+
+  GroupInfoView _parseGroupInfo(Map<String, dynamic> m) => GroupInfoView(
+        conversationId: m['conversation_id'] as String? ?? '',
+        title: m['title'] as String? ?? '',
+        epoch: (m['epoch'] as num?)?.toInt() ?? 0,
+        members: (m['members'] as List<dynamic>? ?? const []).cast<String>(),
+        announcement: m['announcement'] as String? ?? '',
+      );
+
+  ActiveCallView _parseCall(Map<String, dynamic> m) => ActiveCallView(
+        callId: m['call_id'] as String? ?? '',
+        conversationId: m['conversation_id'] as String? ?? '',
+        peerId: m['peer_id'] as String? ?? '',
+        videoEnabled: m['video_enabled'] as bool? ?? false,
+        state: m['state'] as String? ?? 'active',
+        sasWords: (m['sas_words'] as List<dynamic>? ?? const []).cast<String>(),
+        audioCodec: m['audio_codec'] as String? ?? 'opus',
+        videoCodec: m['video_codec'] as String? ?? 'av1',
+        startedAtMs: (m['started_at_ms'] as num?)?.toInt() ?? 0,
+        sframeFramesVerified: (m['sframe_frames_verified'] as num?)?.toInt() ?? 0,
+      );
+
+  WasmModView _parseWasmMod(Map<String, dynamic> m) => WasmModView(
+        id: m['id'] as String? ?? '',
+        name: m['name'] as String? ?? '',
+        version: m['version'] as String? ?? '1.0.0',
+        enabled: m['enabled'] as bool? ?? true,
+        builtIn: m['built_in'] as bool? ?? false,
+        maxMemoryMib: (m['max_memory_mib'] as num?)?.toInt() ?? 4,
+        fuelPerInvocation: (m['fuel_per_invocation'] as num?)?.toInt() ?? 100000,
+        slashCommands: (m['slash_commands'] as List<dynamic>? ?? const []).cast<String>(),
+        customCardTypes: (m['custom_card_types'] as List<dynamic>? ?? const []).cast<String>(),
+      );
+
+  SecurityAuditEntryView _parseAudit(Map<String, dynamic> m) => SecurityAuditEntryView(
+        tsMs: (m['ts_ms'] as num?)?.toInt() ?? 0,
+        category: m['category'] as String? ?? 'system',
+        summary: m['summary'] as String? ?? '',
+      );
+
+  SearchHitView _parseSearchHit(Map<String, dynamic> m) => SearchHitView(
+        msgId: m['msg_id'] as String,
+        conversationId: m['conversation_id'] as String,
+        senderUid: m['sender_uid'] as String,
+        sentAtMs: (m['sent_at_ms'] as num).toInt(),
+        body: m['body'] as String,
       );
 
   DeviceSummary _parseDevice(Map<String, dynamic> m) => DeviceSummary(
@@ -473,6 +542,44 @@ class RealEchoBridgeApi implements EchoApi {
   }
 
   @override
+  Future<void> deleteConversation(String accountId, String conversationId) async {
+    await _invoke({
+      'op': 'delete_conversation',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+    });
+  }
+
+  @override
+  Future<ConversationSummary> updateConversationMeta({
+    required String accountId,
+    required String conversationId,
+    String? title,
+    bool? pinned,
+    String? folder,
+    bool? muted,
+    String? draftText,
+    String? pinnedMsgId,
+    int? disappearingTtlSecs,
+    bool markRead = false,
+  }) async {
+    final data = await _invoke({
+      'op': 'update_conversation_meta',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'title': ?title,
+      'pinned': ?pinned,
+      'folder': ?folder,
+      'muted': ?muted,
+      'draft_text': ?draftText,
+      'pinned_msg_id': ?pinnedMsgId,
+      'disappearing_ttl_secs': ?disappearingTtlSecs,
+      'mark_read': markRead,
+    }) as Map<String, dynamic>;
+    return _parseConversation(data);
+  }
+
+  @override
   Future<List<MessageView>> listMessages(String accountId, String conversationId) async {
     final data = await _invoke({
       'op': 'list_messages',
@@ -483,14 +590,171 @@ class RealEchoBridgeApi implements EchoApi {
   }
 
   @override
-  Future<MessageView> sendText(String accountId, String conversationId, String text) async {
+  Future<List<MessageView>> listConversationMedia(String accountId, String conversationId) async {
+    final data = await _invoke({
+      'op': 'list_conversation_media',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+    }) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>().map(_parseMessage).toList();
+  }
+
+  @override
+  Future<List<SearchHitView>> searchMessages(String accountId, String query) async {
+    final data = await _invoke({
+      'op': 'search_messages',
+      'account_id': accountId,
+      'query': query,
+    }) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>().map(_parseSearchHit).toList();
+  }
+
+  @override
+  Future<MessageView> sendText(
+    String accountId,
+    String conversationId,
+    String text, {
+    String? replyToMsgId,
+    String? replyToPreview,
+  }) async {
     final data = await _invoke({
       'op': 'send_text',
       'account_id': accountId,
       'conversation_id': conversationId,
       'text': text,
+      'reply_to_msg_id': ?replyToMsgId,
+      'reply_to_preview': ?replyToPreview,
     }) as Map<String, dynamic>;
     return _parseMessage(data);
+  }
+
+  @override
+  Future<MessageView> sendAttachment({
+    required String accountId,
+    required String conversationId,
+    required String filePath,
+    String caption = '',
+  }) async {
+    final data = await _invoke({
+      'op': 'send_attachment',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'file_path': filePath,
+      'caption': caption,
+    }) as Map<String, dynamic>;
+    return _parseMessage(data);
+  }
+
+  @override
+  Future<int> exportAttachment({
+    required String accountId,
+    required String chunkRef,
+    required String destPath,
+  }) async {
+    final data = await _invoke({
+      'op': 'export_attachment',
+      'account_id': accountId,
+      'chunk_ref': chunkRef,
+      'dest_path': destPath,
+    }) as Map<String, dynamic>;
+    return (data['bytes'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Future<void> recallMessage(String accountId, String conversationId, String msgId) async {
+    await _invoke({
+      'op': 'recall_message',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'msg_id': msgId,
+    });
+  }
+
+  @override
+  Future<MessageView> editMessage({
+    required String accountId,
+    required String conversationId,
+    required String msgId,
+    required String newText,
+  }) async {
+    final data = await _invoke({
+      'op': 'edit_message',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'msg_id': msgId,
+      'new_text': newText,
+    }) as Map<String, dynamic>;
+    return _parseMessage(data);
+  }
+
+  @override
+  Future<MessageView> forwardMessage({
+    required String accountId,
+    required String fromConversationId,
+    required String msgId,
+    required String toConversationId,
+  }) async {
+    final data = await _invoke({
+      'op': 'forward_message',
+      'account_id': accountId,
+      'from_conversation_id': fromConversationId,
+      'msg_id': msgId,
+      'to_conversation_id': toConversationId,
+    }) as Map<String, dynamic>;
+    return _parseMessage(data);
+  }
+
+  @override
+  Future<void> sendReadReceipt(String accountId, String conversationId, String upToMsgId) async {
+    await _invoke({
+      'op': 'send_read_receipt',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'up_to_msg_id': upToMsgId,
+    });
+  }
+
+  @override
+  Future<void> sendTyping(String accountId, String conversationId, {required bool isTyping}) async {
+    await _invoke({
+      'op': 'send_typing',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'is_typing': isTyping,
+    });
+  }
+
+  @override
+  Future<NodeHealthView> pingNode(String accountId) async {
+    final data = await _invoke({
+      'op': 'ping_node',
+      'account_id': accountId,
+    }) as Map<String, dynamic>;
+    return NodeHealthView(
+      nodeHost: data['node_host'] as String? ?? '',
+      online: data['online'] as bool? ?? false,
+      rttMs: (data['rtt_ms'] as num?)?.toInt() ?? 0,
+      error: data['error'] as String?,
+    );
+  }
+
+  @override
+  Future<PeerFingerprintView> getPeerFingerprint(
+    String accountId,
+    String conversationId,
+  ) async {
+    final data = await _invoke({
+      'op': 'get_peer_fingerprint',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+    }) as Map<String, dynamic>;
+    return PeerFingerprintView(
+      localAccountId: data['local_account_id'] as String? ?? accountId,
+      peerId: data['peer_id'] as String? ?? '',
+      safetyNumber: data['safety_number'] as String? ?? '',
+      sasCode: data['sas_code'] as String? ?? '',
+      peerVerifiedOnline: data['peer_verified_online'] as bool? ?? false,
+    );
   }
 
   @override
@@ -500,6 +764,215 @@ class RealEchoBridgeApi implements EchoApi {
       'account_id': accountId,
     }) as Map<String, dynamic>;
     return (data['new_messages'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Future<int> waitSyncMessages(String accountId, {int timeoutMs = 1200}) async {
+    final data = await _invoke({
+      'op': 'wait_sync_messages',
+      'account_id': accountId,
+      'timeout_ms': timeoutMs,
+    }) as Map<String, dynamic>;
+    return (data['new_messages'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Future<GroupInfoView> getGroupInfo(String accountId, String conversationId) async {
+    final data = await _invoke({
+      'op': 'get_group_info',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+    }) as Map<String, dynamic>;
+    return _parseGroupInfo(data);
+  }
+
+  @override
+  Future<GroupInfoView> groupAddMember(
+    String accountId,
+    String conversationId,
+    String memberId,
+  ) async {
+    final data = await _invoke({
+      'op': 'group_add_member',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'member_id': memberId,
+    }) as Map<String, dynamic>;
+    return _parseGroupInfo(data);
+  }
+
+  @override
+  Future<GroupInfoView> groupRemoveMember(
+    String accountId,
+    String conversationId,
+    String memberId,
+  ) async {
+    final data = await _invoke({
+      'op': 'group_remove_member',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'member_id': memberId,
+    }) as Map<String, dynamic>;
+    return _parseGroupInfo(data);
+  }
+
+  @override
+  Future<GroupInfoView> groupUpdateAnnouncement(
+    String accountId,
+    String conversationId,
+    String announcement,
+  ) async {
+    final data = await _invoke({
+      'op': 'group_update_announcement',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'announcement': announcement,
+    }) as Map<String, dynamic>;
+    return _parseGroupInfo(data);
+  }
+
+  @override
+  Future<ActiveCallView> startCall(
+    String accountId,
+    String conversationId, {
+    bool videoEnabled = false,
+  }) async {
+    final data = await _invoke({
+      'op': 'start_call',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'video_enabled': videoEnabled,
+    }) as Map<String, dynamic>;
+    return _parseCall(data);
+  }
+
+  @override
+  Future<ActiveCallView> answerCall(String accountId, String callId) async {
+    final data = await _invoke({
+      'op': 'answer_call',
+      'account_id': accountId,
+      'call_id': callId,
+    }) as Map<String, dynamic>;
+    return _parseCall(data);
+  }
+
+  @override
+  Future<void> endCall(String accountId, String callId) async {
+    await _invoke({
+      'op': 'end_call',
+      'account_id': accountId,
+      'call_id': callId,
+    });
+  }
+
+  @override
+  Future<List<ActiveCallView>> getActiveCalls(String accountId) async {
+    final data = await _invoke({
+      'op': 'get_active_calls',
+      'account_id': accountId,
+    }) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>().map(_parseCall).toList();
+  }
+
+  @override
+  Future<List<WasmModView>> listWasmMods(String accountId) async {
+    final data = await _invoke({
+      'op': 'list_wasm_mods',
+      'account_id': accountId,
+    }) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>().map(_parseWasmMod).toList();
+  }
+
+  @override
+  Future<WasmModView> installWasmMod(String accountId, String manifestJson) async {
+    final data = await _invoke({
+      'op': 'install_wasm_mod',
+      'account_id': accountId,
+      'manifest_json': manifestJson,
+    }) as Map<String, dynamic>;
+    return _parseWasmMod(data);
+  }
+
+  @override
+  Future<WasmModView> toggleWasmMod(
+    String accountId,
+    String modId, {
+    required bool enabled,
+  }) async {
+    final data = await _invoke({
+      'op': 'toggle_wasm_mod',
+      'account_id': accountId,
+      'mod_id': modId,
+      'enabled': enabled,
+    }) as Map<String, dynamic>;
+    return _parseWasmMod(data);
+  }
+
+  @override
+  Future<void> removeWasmMod(String accountId, String modId) async {
+    await _invoke({
+      'op': 'remove_wasm_mod',
+      'account_id': accountId,
+      'mod_id': modId,
+    });
+  }
+
+  @override
+  Future<MessageView> sendWasmSlashCommand({
+    required String accountId,
+    required String conversationId,
+    required String modId,
+    required String cmd,
+    required String args,
+  }) async {
+    final data = await _invoke({
+      'op': 'send_wasm_slash_command',
+      'account_id': accountId,
+      'conversation_id': conversationId,
+      'mod_id': modId,
+      'cmd': cmd,
+      'args': args,
+    }) as Map<String, dynamic>;
+    return _parseMessage(data);
+  }
+
+  @override
+  Future<int> exportEncryptedBackup({
+    required String accountId,
+    required String destPath,
+    required String passphrase,
+  }) async {
+    final data = await _invoke({
+      'op': 'export_encrypted_backup',
+      'account_id': accountId,
+      'dest_path': destPath,
+      'passphrase': passphrase,
+    }) as Map<String, dynamic>;
+    return (data['messages_exported'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Future<int> importEncryptedBackup({
+    required String accountId,
+    required String srcPath,
+    required String passphrase,
+  }) async {
+    final data = await _invoke({
+      'op': 'import_encrypted_backup',
+      'account_id': accountId,
+      'src_path': srcPath,
+      'passphrase': passphrase,
+    }) as Map<String, dynamic>;
+    return (data['messages_imported'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Future<List<SecurityAuditEntryView>> listSecurityAudit(String accountId) async {
+    final data = await _invoke({
+      'op': 'list_security_audit',
+      'account_id': accountId,
+    }) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>().map(_parseAudit).toList();
   }
 
   @override

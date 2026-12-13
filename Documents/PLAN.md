@@ -193,8 +193,8 @@ flowchart TB
     subgraph App["apps/echo_flutter"]
         direction TB
         subgraph Presentation["presentation/ 纯文字界面"]
-            P1["pages/ 认证登录注册 / 会话与聊天 / 设置 / 拓扑 / 设备管理"]
-            P2["widgets/ 液体玻璃表面 / 四维加密答题卡 / 路由徽章 / WASM 卡片"]
+            P1["pages/ 认证登录注册 / 旗舰三栏会话与聊天 / 透明分类设置 / 拓扑 / 设备管理"]
+            P2["widgets/ 液体玻璃表面 / 程序化壁纸 / 离线 Markdown / 加密附件灯箱 / 四维加密答题卡 / 路由徽章 / WASM 卡片"]
             P3["theme/ EchoThemeTokens → MiuixColors"]
         end
         subgraph Application["application/ 状态"]
@@ -202,10 +202,10 @@ flowchart TB
             S2["ViewModel (不可变快照)"]
         end
         subgraph Infra["infrastructure/ 原生桥接与本地偏好"]
-            I1["bridge/ RealEchoBridgeApi (dart:ffi)"]
-            I2["media/ EchoChunkImageProvider"]
+            I1["bridge/ RealEchoBridgeApi (后台 Worker Isolate + dart:ffi)"]
+            I2["media/ EchoChunkImageProvider + EncryptedChunkStore"]
             I3["platform/ 前台服务 / 生物识别 / FLAG_SECURE"]
-            I4["preferences/ UiPrefsStore (~/.config/echo/ui_prefs.json)"]
+            I4["preferences/ UiPrefsStore + i18n/ LangPackStore (.echolang.json)"]
         end
         Presentation --> Application
         Application --> Infra

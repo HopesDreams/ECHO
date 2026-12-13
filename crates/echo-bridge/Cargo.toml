@@ -17,6 +17,8 @@ echo-proto = { path = "../echo-proto" }
 echo-crypto = { path = "../echo-crypto" }
 echo-storage = { path = "../echo-storage" }
 echo-net = { path = "../echo-net" }
+echo-av = { path = "../echo-av" }
+echo-wasm-host = { path = "../echo-wasm-host" }
 echo-core = { workspace = true }
 blake3 = "1.5"
 bytes = { workspace = true }

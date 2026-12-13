@@ -476,40 +476,82 @@ class RegistrationResult {
 class ConversationSummary {
   const ConversationSummary({
     required this.id,
+    this.peerId = '',
     required this.title,
     required this.folder,
     required this.isGroup,
     required this.lastPreview,
+    this.lastMessageAtMs = 0,
     required this.unreadCount,
     required this.pinned,
+    this.muted = false,
+    this.draftText = '',
+    this.pinnedMsgId,
+    this.disappearingTtlSecs = 0,
+    this.peerTyping = false,
+    this.groupEpoch = 0,
+    this.groupMemberCount = 0,
+    this.groupAnnouncement = '',
     required this.routeStatus,
     required this.cryptoPolicy,
   });
 
   final String id;
+  final String peerId;
   final String title;
   final String folder;
   final bool isGroup;
   final String lastPreview;
+  final int lastMessageAtMs;
   final int unreadCount;
   final bool pinned;
+  final bool muted;
+  final String draftText;
+  final String? pinnedMsgId;
+  final int disappearingTtlSecs;
+  final bool peerTyping;
+  final int groupEpoch;
+  final int groupMemberCount;
+  final String groupAnnouncement;
   final RouteStatusView routeStatus;
   final MultiSelectPolicyView cryptoPolicy;
 
   ConversationSummary copyWith({
+    String? title,
+    String? folder,
     String? lastPreview,
+    int? lastMessageAtMs,
     int? unreadCount,
+    bool? pinned,
+    bool? muted,
+    String? draftText,
+    String? pinnedMsgId,
+    int? disappearingTtlSecs,
+    bool? peerTyping,
+    int? groupEpoch,
+    int? groupMemberCount,
+    String? groupAnnouncement,
     RouteStatusView? routeStatus,
     MultiSelectPolicyView? cryptoPolicy,
   }) {
     return ConversationSummary(
       id: id,
-      title: title,
-      folder: folder,
+      peerId: peerId,
+      title: title ?? this.title,
+      folder: folder ?? this.folder,
       isGroup: isGroup,
       lastPreview: lastPreview ?? this.lastPreview,
+      lastMessageAtMs: lastMessageAtMs ?? this.lastMessageAtMs,
       unreadCount: unreadCount ?? this.unreadCount,
-      pinned: pinned,
+      pinned: pinned ?? this.pinned,
+      muted: muted ?? this.muted,
+      draftText: draftText ?? this.draftText,
+      pinnedMsgId: pinnedMsgId ?? this.pinnedMsgId,
+      disappearingTtlSecs: disappearingTtlSecs ?? this.disappearingTtlSecs,
+      peerTyping: peerTyping ?? this.peerTyping,
+      groupEpoch: groupEpoch ?? this.groupEpoch,
+      groupMemberCount: groupMemberCount ?? this.groupMemberCount,
+      groupAnnouncement: groupAnnouncement ?? this.groupAnnouncement,
       routeStatus: routeStatus ?? this.routeStatus,
       cryptoPolicy: cryptoPolicy ?? this.cryptoPolicy,
     );
@@ -529,7 +571,18 @@ class MessageView {
     required this.sentAtMs,
     required this.delivered,
     this.isSystemAlert = false,
+    this.expiresAtMs,
+    this.attachmentRef,
+    this.attachmentName,
+    this.attachmentMime,
+    this.attachmentSize,
+    this.replyToMsgId,
+    this.replyToPreview,
+    this.editedAtMs,
+    this.readAtMs,
     this.wasmCardJson,
+    this.wasmModId,
+    this.forwardedFrom,
   });
 
   final String msgId;
@@ -541,7 +594,160 @@ class MessageView {
   final int sentAtMs;
   final bool delivered;
   final bool isSystemAlert;
+  final int? expiresAtMs;
+  final String? attachmentRef;
+  final String? attachmentName;
+  final String? attachmentMime;
+  final int? attachmentSize;
+  final String? replyToMsgId;
+  final String? replyToPreview;
+  final int? editedAtMs;
+  final int? readAtMs;
   final String? wasmCardJson;
+  final String? wasmModId;
+  final String? forwardedFrom;
+
+  bool get isImageAttachment =>
+      attachmentRef != null &&
+      (attachmentMime ?? '').toLowerCase().startsWith('image/');
+}
+
+/// PQ-MLS group roster, epoch, and announcement snapshot.
+@immutable
+class GroupInfoView {
+  const GroupInfoView({
+    required this.conversationId,
+    required this.title,
+    required this.epoch,
+    required this.members,
+    required this.announcement,
+  });
+
+  final String conversationId;
+  final String title;
+  final int epoch;
+  final List<String> members;
+  final String announcement;
+}
+
+/// Active or ringing SFrame E2EE call session (`echo-av`).
+@immutable
+class ActiveCallView {
+  const ActiveCallView({
+    required this.callId,
+    required this.conversationId,
+    required this.peerId,
+    required this.videoEnabled,
+    required this.state,
+    required this.sasWords,
+    required this.audioCodec,
+    required this.videoCodec,
+    required this.startedAtMs,
+    required this.sframeFramesVerified,
+  });
+
+  final String callId;
+  final String conversationId;
+  final String peerId;
+  final bool videoEnabled;
+  final String state;
+  final List<String> sasWords;
+  final String audioCodec;
+  final String videoCodec;
+  final int startedAtMs;
+  final int sframeFramesVerified;
+}
+
+/// Installed WASM mod sandbox descriptor (`echo-wasm-host`).
+@immutable
+class WasmModView {
+  const WasmModView({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.enabled,
+    required this.builtIn,
+    required this.maxMemoryMib,
+    required this.fuelPerInvocation,
+    required this.slashCommands,
+    required this.customCardTypes,
+  });
+
+  final String id;
+  final String name;
+  final String version;
+  final bool enabled;
+  final bool builtIn;
+  final int maxMemoryMib;
+  final int fuelPerInvocation;
+  final List<String> slashCommands;
+  final List<String> customCardTypes;
+}
+
+/// Encrypted local security audit log entry.
+@immutable
+class SecurityAuditEntryView {
+  const SecurityAuditEntryView({
+    required this.tsMs,
+    required this.category,
+    required this.summary,
+  });
+
+  final int tsMs;
+  final String category;
+  final String summary;
+}
+
+/// Local encrypted FTS5 full-text search hit returned from SQLCipher.
+@immutable
+class SearchHitView {
+  const SearchHitView({
+    required this.msgId,
+    required this.conversationId,
+    required this.senderUid,
+    required this.sentAtMs,
+    required this.body,
+  });
+
+  final String msgId;
+  final String conversationId;
+  final String senderUid;
+  final int sentAtMs;
+  final String body;
+}
+
+/// Live connectivity & RTT telemetry for the active account's home `echo-server`.
+@immutable
+class NodeHealthView {
+  const NodeHealthView({
+    required this.nodeHost,
+    required this.online,
+    required this.rttMs,
+    this.error,
+  });
+
+  final String nodeHost;
+  final bool online;
+  final int rttMs;
+  final String? error;
+}
+
+/// Verifiable post-quantum safety fingerprint for a conversation.
+@immutable
+class PeerFingerprintView {
+  const PeerFingerprintView({
+    required this.localAccountId,
+    required this.peerId,
+    required this.safetyNumber,
+    required this.sasCode,
+    required this.peerVerifiedOnline,
+  });
+
+  final String localAccountId;
+  final String peerId;
+  final String safetyNumber;
+  final String sasCode;
+  final bool peerVerifiedOnline;
 }
 
 /// Read-only device entry shown in Device Management.

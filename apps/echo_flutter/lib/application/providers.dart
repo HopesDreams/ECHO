@@ -99,6 +99,41 @@ class UiPrefsNotifier extends StateNotifier<UiPreferences> {
       glassAlpha: 0.84,
       glassShowStroke: true,
       componentCornerRadius: 16.0,
+      chatWallpaper: ChatWallpaperKind.aurora,
+    );
+    await _store.save(state);
+  }
+
+  Future<void> setChatWallpaper(ChatWallpaperKind wallpaper) async {
+    state = state.copyWith(chatWallpaper: wallpaper);
+    await _store.save(state);
+  }
+
+  Future<void> setSidebarWidth(double width) async {
+    state = state.copyWith(sidebarWidth: width.clamp(240.0, 420.0));
+    await _store.save(state);
+  }
+
+  Future<void> setAutoLockMinutes(int minutes) async {
+    state = state.copyWith(autoLockMinutes: minutes.clamp(0, 120));
+    await _store.save(state);
+  }
+
+  Future<void> setDesktopNotificationsEnabled(bool enabled) async {
+    state = state.copyWith(desktopNotificationsEnabled: enabled);
+    await _store.save(state);
+  }
+
+  Future<void> addCustomFolder(String folder) async {
+    final trimmed = folder.trim();
+    if (trimmed.isEmpty || state.customFolders.contains(trimmed)) return;
+    state = state.copyWith(customFolders: [...state.customFolders, trimmed]);
+    await _store.save(state);
+  }
+
+  Future<void> removeCustomFolder(String folder) async {
+    state = state.copyWith(
+      customFolders: state.customFolders.where((f) => f != folder).toList(),
     );
     await _store.save(state);
   }
@@ -247,6 +282,51 @@ final messagesProvider =
     return ref.watch(echoApiProvider).listMessages(key.accountId, key.conversationId);
   },
 );
+
+final conversationMediaProvider =
+    FutureProvider.family<List<MessageView>, ({String accountId, String conversationId})>(
+  (ref, key) async {
+    return ref.watch(echoApiProvider).listConversationMedia(key.accountId, key.conversationId);
+  },
+);
+
+final peerFingerprintProvider =
+    FutureProvider.family<PeerFingerprintView, ({String accountId, String conversationId})>(
+  (ref, key) async {
+    return ref.watch(echoApiProvider).getPeerFingerprint(key.accountId, key.conversationId);
+  },
+);
+
+final nodeHealthProvider = FutureProvider<NodeHealthView?>((ref) async {
+  final accountId = ref.watch(activeAccountIdProvider);
+  if (accountId == null || accountId.isEmpty) return null;
+  return ref.watch(echoApiProvider).pingNode(accountId);
+});
+
+final groupInfoProvider =
+    FutureProvider.family<GroupInfoView, ({String accountId, String conversationId})>(
+  (ref, key) async {
+    return ref.watch(echoApiProvider).getGroupInfo(key.accountId, key.conversationId);
+  },
+);
+
+final activeCallsProvider = FutureProvider<List<ActiveCallView>>((ref) async {
+  final accountId = ref.watch(activeAccountIdProvider);
+  if (accountId == null || accountId.isEmpty) return const [];
+  return ref.watch(echoApiProvider).getActiveCalls(accountId);
+});
+
+final wasmModsProvider = FutureProvider<List<WasmModView>>((ref) async {
+  final accountId = ref.watch(activeAccountIdProvider);
+  if (accountId == null || accountId.isEmpty) return const [];
+  return ref.watch(echoApiProvider).listWasmMods(accountId);
+});
+
+final securityAuditProvider = FutureProvider<List<SecurityAuditEntryView>>((ref) async {
+  final accountId = ref.watch(activeAccountIdProvider);
+  if (accountId == null || accountId.isEmpty) return const [];
+  return ref.watch(echoApiProvider).listSecurityAudit(accountId);
+});
 
 final routeStatusProvider = StreamProvider<RouteStatusView>((ref) async* {
   final api = ref.watch(echoApiProvider);

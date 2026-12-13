@@ -62,6 +62,15 @@ pub enum NodeRpcRequest {
         /// Last acknowledged cursor.
         after_seq: u64,
     },
+    /// Long-poll / real-time push wait for envelopes with `mailbox_seq > after_seq`.
+    MailboxWait {
+        /// Recipient sub-queue identifier.
+        queue_id: Vec<u8>,
+        /// Last acknowledged cursor.
+        after_seq: u64,
+        /// Maximum server wait duration in milliseconds (clamped to 25_000 ms).
+        timeout_ms: u64,
+    },
     /// Permanently purge envelopes with `mailbox_seq <= up_to_seq`.
     MailboxBatchAck {
         /// Recipient sub-queue identifier.
@@ -195,6 +204,8 @@ pub struct NodeServerState {
     pub hot: Arc<dyn HotStore>,
     /// Stateless hole-punching coordinate relay.
     pub rendezvous: Mutex<PublicRendezvousRelay>,
+    /// Broadcast notifier triggered on every `MailboxDeliver` for sub-ms `MailboxWait` wakeups.
+    pub mailbox_notify: tokio::sync::broadcast::Sender<Vec<u8>>,
 }
 
 impl NodeServerState {
@@ -211,11 +222,13 @@ impl NodeServerState {
         store: Arc<dyn ServerStore>,
         hot: Arc<dyn HotStore>,
     ) -> Arc<Self> {
+        let (mailbox_notify, _) = tokio::sync::broadcast::channel(1024);
         Arc::new(Self {
             public_rendezvous_only,
             store,
             hot,
             rendezvous: Mutex::new(PublicRendezvousRelay::default()),
+            mailbox_notify,
         })
     }
 }
@@ -281,10 +294,13 @@ async fn handle_connection(
             Err(e) => return Err(ServerError::InvalidRequest(format!("read header: {e}"))),
         }
 
+        let stream_type = StreamType::from_u8(header[4])
+            .map_err(|e| ServerError::InvalidRequest(format!("invalid stream type: {e}")))?;
+        let max_frame_bytes = stream_type.max_payload_bytes();
         let payload_len = u32::from_be_bytes([header[5], header[6], header[7], header[8]]) as usize;
-        if payload_len > MAX_CONTROL_FRAME_BYTES {
+        if payload_len > max_frame_bytes {
             return Err(ServerError::QuotaExceeded(format!(
-                "frame payload {payload_len} exceeds {MAX_CONTROL_FRAME_BYTES}"
+                "frame payload {payload_len} exceeds {max_frame_bytes}"
             )));
         }
 
@@ -303,8 +319,13 @@ async fn handle_connection(
         let resp = dispatch_rpc(req, &state).await;
         let resp_bytes = serde_json::to_vec(&resp)
             .map_err(|e| ServerError::InvalidRequest(format!("encode rpc: {e}")))?;
+        let resp_stream_type = if resp_bytes.len() > MAX_CONTROL_FRAME_BYTES {
+            StreamType::FileChunk
+        } else {
+            StreamType::Control
+        };
         let out_frame = EchoFrameV2 {
-            stream_type: StreamType::Control,
+            stream_type: resp_stream_type,
             compression: CompressionAlgo::Zstd,
             fragmented: false,
             payload: Bytes::from(resp_bytes),
@@ -317,6 +338,23 @@ async fn handle_connection(
             .await
             .map_err(|e| ServerError::InvalidRequest(format!("write frame: {e}")))?;
     }
+}
+
+/// Caps a single `MailboxFetch`/`MailboxWait` response batch so JSON-encoded `EchoFrameV2`
+/// `FileChunk` frames stay strictly below `1 MiB` even for multi-chunk large file transfers.
+fn cap_envelope_batch(envs: Vec<crate::store::MailboxEnvelopeRecord>) -> Vec<(u64, Vec<u8>)> {
+    const MAX_RAW_BATCH_BYTES: usize = 200 * 1024;
+    let mut out = Vec::new();
+    let mut total_bytes = 0usize;
+    for env in envs {
+        let len = env.outer_ciphertext.len();
+        if !out.is_empty() && total_bytes.saturating_add(len) > MAX_RAW_BATCH_BYTES {
+            break;
+        }
+        total_bytes = total_bytes.saturating_add(len);
+        out.push((env.mailbox_seq, env.outer_ciphertext));
+    }
+    out
 }
 
 /// Dispatches a single [`NodeRpcRequest`] against the configured [`NodeServerState`].
@@ -369,7 +407,10 @@ pub async fn dispatch_rpc(req: NodeRpcRequest, state: &NodeServerState) -> NodeR
                         outer_ciphertext,
                         expire_at,
                     ) {
-                        Ok(mailbox_seq) => NodeRpcResponse::Delivered { mailbox_seq },
+                        Ok(mailbox_seq) => {
+                            let _ = state.mailbox_notify.send(queue_id);
+                            NodeRpcResponse::Delivered { mailbox_seq }
+                        }
                         Err(e) => NodeRpcResponse::Error {
                             message: e.to_string(),
                         },
@@ -380,15 +421,57 @@ pub async fn dispatch_rpc(req: NodeRpcRequest, state: &NodeServerState) -> NodeR
                     after_seq,
                 } => match state.store.mailbox_fetch_since(&queue_id, after_seq) {
                     Ok(envs) => NodeRpcResponse::Envelopes {
-                        items: envs
-                            .into_iter()
-                            .map(|e| (e.mailbox_seq, e.outer_ciphertext))
-                            .collect(),
+                        items: cap_envelope_batch(envs),
                     },
                     Err(e) => NodeRpcResponse::Error {
                         message: e.to_string(),
                     },
                 },
+                NodeRpcRequest::MailboxWait {
+                    queue_id,
+                    after_seq,
+                    timeout_ms,
+                } => {
+                    // Subscribe BEFORE checking store so no concurrent delivery can slip through.
+                    let mut rx = state.mailbox_notify.subscribe();
+                    match state.store.mailbox_fetch_since(&queue_id, after_seq) {
+                        Ok(envs) if !envs.is_empty() => {
+                            return NodeRpcResponse::Envelopes {
+                                items: cap_envelope_batch(envs),
+                            };
+                        }
+                        Err(e) => {
+                            return NodeRpcResponse::Error {
+                                message: e.to_string(),
+                            };
+                        }
+                        Ok(_) => {}
+                    }
+                    let wait_dur =
+                        std::time::Duration::from_millis(timeout_ms.clamp(200, 25_000));
+                    let deadline = tokio::time::Instant::now() + wait_dur;
+                    loop {
+                        let now = tokio::time::Instant::now();
+                        if now >= deadline {
+                            break;
+                        }
+                        match tokio::time::timeout(deadline - now, rx.recv()).await {
+                            Ok(Ok(notified_qid)) if notified_qid == queue_id => break,
+                            Ok(Ok(_)) => continue,
+                            Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => break,
+                            Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => break,
+                            Err(_) => break,
+                        }
+                    }
+                    match state.store.mailbox_fetch_since(&queue_id, after_seq) {
+                        Ok(envs) => NodeRpcResponse::Envelopes {
+                            items: cap_envelope_batch(envs),
+                        },
+                        Err(e) => NodeRpcResponse::Error {
+                            message: e.to_string(),
+                        },
+                    }
+                }
                 NodeRpcRequest::MailboxBatchAck {
                     queue_id,
                     up_to_seq,

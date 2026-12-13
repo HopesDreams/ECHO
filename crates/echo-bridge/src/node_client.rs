@@ -230,6 +230,15 @@ pub enum WireNodeRpcRequest {
         /// Last processed monotonic sequence cursor.
         after_seq: u64,
     },
+    /// Long-poll / real-time push wait for envelopes with `mailbox_seq > after_seq`.
+    MailboxWait {
+        /// Recipient queue identifier.
+        queue_id: Vec<u8>,
+        /// Last processed monotonic sequence cursor.
+        after_seq: u64,
+        /// Server wait timeout in ms.
+        timeout_ms: u64,
+    },
     /// Permanently purge envelopes with `mailbox_seq <= up_to_seq`.
     MailboxBatchAck {
         /// Recipient queue identifier.
@@ -316,10 +325,19 @@ pub enum WireNodeRpcResponse {
 pub struct NodeRpcClient;
 
 impl NodeRpcClient {
-    /// Executes a single `EchoFrameV2` RPC round-trip against `node_host`.
+    /// Executes a single `EchoFrameV2` RPC round-trip against `node_host` using default timeout.
     pub fn call(
         node_host: &str,
         req: &WireNodeRpcRequest,
+    ) -> Result<WireNodeRpcResponse, BridgeError> {
+        Self::call_with_timeout(node_host, req, IO_TIMEOUT)
+    }
+
+    /// Executes a single `EchoFrameV2` RPC round-trip against `node_host` with custom read/write timeout.
+    pub fn call_with_timeout(
+        node_host: &str,
+        req: &WireNodeRpcRequest,
+        io_timeout: Duration,
     ) -> Result<WireNodeRpcResponse, BridgeError> {
         let addrs = resolve_node_addrs(node_host)?;
         let mut last_err: Option<std::io::Error> = None;
@@ -342,14 +360,19 @@ impl NodeRpcClient {
             ))
         })?;
 
-        let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
-        let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+        let _ = stream.set_read_timeout(Some(io_timeout));
+        let _ = stream.set_write_timeout(Some(io_timeout));
         let _ = stream.set_nodelay(true);
 
         let payload = serde_json::to_vec(req)
             .map_err(|e| BridgeError::Internal(format!("encode node rpc failed: {e}")))?;
+        let req_stream_type = if payload.len() > MAX_CONTROL_FRAME_BYTES {
+            StreamType::FileChunk
+        } else {
+            StreamType::Control
+        };
         let out_frame = EchoFrameV2 {
-            stream_type: StreamType::Control,
+            stream_type: req_stream_type,
             compression: CompressionAlgo::Zstd,
             fragmented: false,
             payload: Bytes::from(payload),
@@ -369,11 +392,14 @@ impl NodeRpcClient {
             .read_exact(&mut header)
             .map_err(|e| BridgeError::Io(format!("读取节点 '{node_host}' 响应头失败: {e}")))?;
 
+        let resp_stream_type = StreamType::from_u8(header[4])
+            .map_err(|e| BridgeError::Io(format!("无效响应流类型: {e}")))?;
+        let max_resp_bytes = resp_stream_type.max_payload_bytes();
         let payload_len =
             u32::from_be_bytes([header[5], header[6], header[7], header[8]]) as usize;
-        if payload_len > MAX_CONTROL_FRAME_BYTES {
+        if payload_len > max_resp_bytes {
             return Err(BridgeError::Io(format!(
-                "节点响应帧大小 {payload_len} 超出安全上限 {MAX_CONTROL_FRAME_BYTES}"
+                "节点响应帧大小 {payload_len} 超出安全上限 {max_resp_bytes}"
             )));
         }
 

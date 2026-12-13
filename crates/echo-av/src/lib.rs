@@ -30,6 +30,11 @@ const CALL_SAS_EMOJIS: [&str; 16] = [
     "🌙", "🔥", "💎", "🧭", "🛡️", "🎲", "⚓", "🌋",
 ];
 
+const CALL_SAS_WORDS: [&str; 16] = [
+    "ORBIT", "PULSE", "PRISM", "AEGIS", "CEDAR", "QUARTZ", "ZENITH", "SIGNAL",
+    "DELTA", "EMBER", "FLINT", "HAVEN", "KINETIC", "NEXUS", "VECTOR", "VORTEX",
+];
+
 /// Errors returned by `echo-av`.
 #[derive(Debug, Error)]
 pub enum AvError {
@@ -138,6 +143,21 @@ impl SFrameCallContext {
             CALL_SAS_EMOJIS[(b[1] & 0x0F) as usize],
             CALL_SAS_EMOJIS[(b[2] & 0x0F) as usize],
             CALL_SAS_EMOJIS[(b[3] & 0x0F) as usize],
+        ]
+    }
+
+    /// Computes the deterministic plain-text 4-word call security verification code (emoji-free).
+    pub fn sas_words(&self) -> [&'static str; 4] {
+        let mut h = blake3::Hasher::new_keyed(&self.base_key);
+        h.update(b"ECHO-v2-CALL-SAS");
+        h.update(self.call_id.as_bytes());
+        let d = h.finalize();
+        let b = d.as_bytes();
+        [
+            CALL_SAS_WORDS[(b[0] & 0x0F) as usize],
+            CALL_SAS_WORDS[(b[1] & 0x0F) as usize],
+            CALL_SAS_WORDS[(b[2] & 0x0F) as usize],
+            CALL_SAS_WORDS[(b[3] & 0x0F) as usize],
         ]
     }
 

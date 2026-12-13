@@ -218,6 +218,9 @@ class _MiuixTextFieldState extends State<MiuixTextField>
     } else if (!shouldFloat && _labelController.value != 0.0) {
       _labelController.reverse();
     }
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _onFocusChanged() {
@@ -240,7 +243,7 @@ class _MiuixTextFieldState extends State<MiuixTextField>
     final cursorColor = widget.cursorColor ?? colors.borderColor;
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_labelController, _borderController]),
+      animation: Listenable.merge([_labelController, _borderController, _controller]),
       builder: (context, _) {
         final labelProgress = _labelController.value;
         final borderProgress = _borderController.value;
@@ -328,9 +331,9 @@ class _MiuixTextFieldState extends State<MiuixTextField>
     return Stack(
       alignment: Alignment.topLeft,
       children: [
-        // 输入框：Floating 时下移，腾出标签空间
+        // 输入框：Floating 时下移，腾出充足标签空间避免文字重叠
         Padding(
-          padding: EdgeInsets.only(top: floatOffset),
+          padding: EdgeInsets.only(top: floatOffset * 1.6),
           child: TextField(
             controller: _controller,
             focusNode: _focusNode,
