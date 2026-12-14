@@ -1,0 +1,23 @@
+[package]
+name = "echo-proto"
+description = "ECHO v2 binary framing (EchoFrameV2), ISO/IEC 7816-4 256-byte padding, bounded Zstd/LZ4 compression, and Protobuf wire envelopes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+echo-ffi-abi = { workspace = true }
+bytes = { workspace = true }
+prost = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+zstd = { workspace = true }
+lz4_flex = { workspace = true }
+
+[lints]
+workspace = true

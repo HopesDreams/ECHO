@@ -1,0 +1,92 @@
+name: ECHO v2.1 Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-native:
+    name: Build Server & 6 Dynamic Libraries (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact_name: echo-v2.1-linux-x86_64
+          - os: windows-latest
+            artifact_name: echo-v2.1-windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux OpenSSL dev headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
+
+      - name: Setup Windows OpenSSL via vcpkg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install openssl:x64-windows
+          $opensslDir = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+          "OPENSSL_DIR=$opensslDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "OPENSSL_INCLUDE_DIR=$opensslDir\include" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "OPENSSL_LIB_DIR=$opensslDir\lib" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "$opensslDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build echo-server & 6 Dynamic Libraries (Release)
+        run: |
+          cargo build --release -p echo-server
+          cargo build --release -p echo-bridge -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib
+
+      - name: Package Linux Release Archive
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p staging/lib
+          cp target/release/echo-server staging/
+          cp target/release/libecho_*.so staging/lib/
+          tar -czf "${{ matrix.artifact_name }}.tar.gz" -C staging .
+          sha256sum "${{ matrix.artifact_name }}.tar.gz" > "${{ matrix.artifact_name }}.tar.gz.sha256"
+
+      - name: Package Windows Release Archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging\lib | Out-Null
+          Copy-Item target\release\echo-server.exe staging\
+          Copy-Item target\release\echo_*.dll staging\lib\
+          Compress-Archive -Path staging\* -DestinationPath "${{ matrix.artifact_name }}.zip" -Force
+          (Get-FileHash "${{ matrix.artifact_name }}.zip" -Algorithm SHA256).Hash | Out-File "${{ matrix.artifact_name }}.zip.sha256" -Encoding utf8
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            ${{ matrix.artifact_name }}.tar.gz
+            ${{ matrix.artifact_name }}.tar.gz.sha256
+            ${{ matrix.artifact_name }}.zip
+            ${{ matrix.artifact_name }}.zip.sha256
+          if-no-files-found: ignore
+
+  publish-release:
+    name: Create GitHub Release
+    needs: [build-native]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

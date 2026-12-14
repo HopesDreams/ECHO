@@ -1,0 +1,26 @@
+# ECHO v2.1 Node Server Configuration Example (PLAN.md §6.7)
+
+[store]
+# "sqlite" (default, single-node lightweight tier) or "mariadb_redis" (multi-instance high-load tier)
+backend = "sqlite"
+
+[store.sqlite]
+path = "/var/lib/echo/echo-server.db"
+reader_pool = 4
+group_commit_ms = 10
+group_commit_max_ops = 200
+
+[store.mariadb]
+url = "mysql://echo:${ECHO_DB_PASS}@127.0.0.1:3306/echo"
+max_connections = 64
+read_replica_urls = []
+
+[store.redis]
+url = "redis://127.0.0.1:6379/0"
+# Separate non-persistent Redis instance (--save "" --appendonly no) for OTP / OPAQUE KE / pairing
+ephemeral_url = "redis://127.0.0.1:6380/0"
+
+[auth]
+email_verification = false
+email_dedup = "off"          # "off" | "keyed_hmac"
+registration_pow = "auto"    # Automatically enables Client Puzzle under registration flood

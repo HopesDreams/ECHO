@@ -1,0 +1,80 @@
+name: ECHO v2.1 CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-workspace:
+    name: Rust Core, 6 Native Dynamic Libraries & Server (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Linux OpenSSL dev headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
+      - name: Setup Windows OpenSSL via vcpkg (for SQLCipher)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install openssl:x64-windows
+          $opensslDir = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+          if (-not (Test-Path "$opensslDir\include\openssl\evp.h")) {
+            throw "OpenSSL headers missing at $opensslDir\include"
+          }
+          "OPENSSL_DIR=$opensslDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "OPENSSL_INCLUDE_DIR=$opensslDir\include" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "OPENSSL_LIB_DIR=$opensslDir\lib" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "$opensslDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Cargo Test (Workspace + Hybrid E2E)
+        run: |
+          cargo test --workspace
+          cargo test -p echo-net route::
+          cargo test -p echo-server --all-features
+      - name: Cargo Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build All 6 Native Dynamic Libraries (Release)
+        run: cargo build -p echo-bridge -p echo-crypto -p echo-storage -p echo-net -p echo-av -p echo-wasm-host --lib --release
+      - name: Verify Zero Leaked sqlite3_* Symbols (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if nm -D target/release/libecho_storage.so | grep -q sqlite3_; then
+            echo "ERROR: sqlite3_* symbols leaked from libecho_storage.so!"
+            exit 1
+          fi
+          echo "OK: zero sqlite3_* symbols exported"
+      - name: Release Crypto SLO Benchmark Assertion
+        run: cargo test -p echo-crypto --release
+
+  flutter-client:
+    name: ECHO v2.1 Flutter Client (Analyze & Test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Enforce Dart Zero-Network & Zero-Secret Policy
+        run: |
+          if grep -rnE "package:(http|dio)/|HttpClient|RawDatagramSocket" apps/echo_flutter/lib/; then
+            echo "ERROR: Direct network access detected in Dart layer!"
+            exit 1
+          fi
+          echo "OK: Dart zero-network invariant verified"
+      - name: Flutter Pub Get, Analyze & Unit Tests
+        working-directory: apps/echo_flutter
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test

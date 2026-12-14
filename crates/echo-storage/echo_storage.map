@@ -1,0 +1,6 @@
+{
+    global:
+        echo_storage_*;
+    local:
+        *;
+};

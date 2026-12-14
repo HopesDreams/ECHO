@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package echo.v2;
+
+// ============================================================================
+// 1. Cryptographic Policy & Hybrid PQC Suite Negotiation
+// ============================================================================
+
+enum CryptoPreset {
+  CRYPTO_PRESET_UNSPECIFIED = 0;
+  CRYPTO_PRESET_ECHO_BALANCED = 1;       // X25519+ML-KEM-768, Ed25519+ML-DSA-65, XChaCha20-Poly1305, HKDF-BLAKE3
+  CRYPTO_PRESET_ECHO_FORTRESS = 2;       // X448+ML-KEM-1024, Ed448+ML-DSA-87, AES-256-GCM o XChaCha20-Poly1305, HKDF-SHA3-512
+  CRYPTO_PRESET_ECHO_HETEROGENEOUS = 3;  // X25519+HQC-192/McEliece, Ed25519+SLH-DSA-SHAKE-192f, Cascaded AEAD, SHAKE256
+  CRYPTO_PRESET_ECHO_COMPACT = 4;        // X25519+ML-KEM-512, Ed25519+ML-DSA-44, ChaCha20-Poly1305, HKDF-BLAKE3
+  CRYPTO_PRESET_CUSTOM_MIX = 99;
+}
+
+message CustomMixSpec {
+  string classical_kem = 1;       // "X25519" | "X448"
+  repeated string pq_kems = 2;    // 1..=2 of "ML-KEM-512" | "ML-KEM-768" | "ML-KEM-1024" | "FrodoKEM-976" | "HQC-192" | "Classic-McEliece-348864"
+  string classical_sig = 3;       // "Ed25519" | "Ed448"
+  string pq_sig = 4;              // "ML-DSA-44" | "ML-DSA-65" | "ML-DSA-87" | "SLH-DSA-SHAKE-192f"
+  repeated string aead_chain = 5; // 1..=2 of "XChaCha20-Poly1305" | "AES-256-GCM" | "ChaCha20-Poly1305"
+  string kdf = 6;                 // "HKDF-BLAKE3" | "HKDF-SHA3-512" | "SHAKE256"
+}
+
+message CryptoSuitePolicy {
+  uint32 policy_version = 1;
+  CryptoPreset preset = 2;
+  CustomMixSpec custom_mix = 3;
+  bytes policy_hash = 4; // 32-byte BLAKE3 digest of canonical policy spec
+}
+
+// ============================================================================
+// 2. Identity, Device Certificate & Revocation
+// ============================================================================
+
+message HybridSignature {
+  bytes classical_sig = 1;
+  bytes pq_sig = 2;
+}
+
+message DeviceCertificate {
+  string account_id = 1;          // Global federated ID: "uid@node_host"
+  string device_id = 2;           // UUIDv7 string
+  string device_name = 3;
+  string platform = 4;            // "linux" | "windows" | "android"
+  bytes device_classical_pk = 5;
+  bytes device_pq_pk = 6;
+  uint64 issued_at_ms = 7;
+  uint64 expires_at_ms = 8;
+  CryptoSuitePolicy policy = 9;
+  HybridSignature root_signature = 10; // Signed by AccountRootKey
+}
+
+message DeviceRevocationCert {
+  string account_id = 1;
+  string revoked_device_id = 2;
+  uint64 revoked_at_ms = 3;
+  string reason = 4;
+  HybridSignature root_signature = 5;
+}
+
+// ============================================================================
+// 3. Sealed-Sender Offline Mailbox & Delivery Capability
+// ============================================================================
+
+message SealedEnvelope {
+  bytes queue_id = 1;             // Recipient sub-queue identifier
+  bytes delivery_capability = 2;  // Blinded HMAC/capability token proving sender authorization
+  bytes envelope_id = 3;          // BLAKE3("ECHO-v2-ENV" || queue_id || outer_ciphertext)
+  bytes outer_ciphertext = 4;     // E2EE payload (PQXDH / SPQR / PQ-MLS)
+  uint64 client_timestamp_ms = 5;
+}
+
+message MailboxBatchAck {
+  bytes queue_id = 1;
+  uint64 up_to_mailbox_seq = 2;
+}
+
+// ============================================================================
+// 4. Inner E2EE Chat Payload & Tombstones
+// ============================================================================
+
+enum MessageKind {
+  MESSAGE_KIND_UNSPECIFIED = 0;
+  MESSAGE_KIND_TEXT = 1;
+  MESSAGE_KIND_MEDIA_CHUNK_REF = 2;
+  MESSAGE_KIND_REACTION = 3;
+  MESSAGE_KIND_EDIT = 4;
+  MESSAGE_KIND_RECALL_TOMBSTONE = 5;
+  MESSAGE_KIND_READ_RECEIPT = 6;
+  MESSAGE_KIND_SYNC_OP_LOG = 7;
+  MESSAGE_KIND_POLICY_NEGOTIATION = 8;
+}
+
+message InnerMessagePayload {
+  string msg_id = 1;              // UUIDv7 global logical ID bound to AEAD AAD
+  string conversation_id = 2;
+  string sender_uid = 3;
+  string sender_device_id = 4;
+  uint64 sent_at_ms = 5;
+  MessageKind kind = 6;
+  bytes body = 7;                 // UTF-8 text or kind-specific serialized payload
+  string reply_to_msg_id = 8;
+  uint32 disappear_after_secs = 9; // 0 = disabled
+}
+
+// ============================================================================
+// 5. Wire Envelope Wrapper (Inside EchoFrameV2 Payload)
+// ============================================================================
+
+message WireEnvelope {
+  uint64 seq = 1;
+  uint32 stream_priority = 2;     // 0=P0(AV/Control), 1=P1(Chat/ACK), 2=P2(Sync/Thumb), 3=P3(FileChunk)
+  oneof payload {
+    SealedEnvelope sealed_envelope = 10;
+    MailboxBatchAck mailbox_ack = 11;
+    DeviceCertificate device_cert = 12;
+    DeviceRevocationCert device_revocation = 13;
+    bytes raw_ratchet_packet = 14;
+    bytes gossip_frame = 15;
+    bytes file_chunk_frame = 16;
+    bytes call_signal = 17;
+  }
+}

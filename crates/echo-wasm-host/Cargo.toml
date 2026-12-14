@@ -1,0 +1,21 @@
+[package]
+name = "echo-wasm-host"
+description = "Lazy-loaded Wasmtime WIT capability sandbox with CPU fuel and memory quotas for ECHO v2 mods"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "echo_wasm_runtime"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+echo-ffi-abi = { workspace = true }
+serde = { workspace = true }
+serde_json = "1.0"
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
